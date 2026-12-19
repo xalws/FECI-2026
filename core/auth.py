@@ -79,6 +79,7 @@ def cerrar_sesion() -> None:
 def barra_lateral(user: dict) -> None:
     # Tarjeta del usuario, modo claro/oscuro y cerrar sesión: el CSS (core/estilo.py) manda este bloque al
     # final del menú lateral, debajo del selector de tema de cada pantalla
+    estilo.sello_lateral()  # logo de la UTCJ, debajo del menú
     with st.sidebar.container(key="bloque_usuario"):
         # La tarjeta del usuario es el acceso a «Mi cuenta»: un enlace invisible la cubre (el CSS oculta la página del menú)
         with st.container(key="tarjeta_usuario_link"):

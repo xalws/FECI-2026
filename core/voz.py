@@ -342,10 +342,10 @@ _LECTOR = st.components.v2.component(
     css="""
 .barra { display: flex; gap: 6px; margin-top: 4px; }
 button { display: inline-flex; align-items: center; gap: 5px; font: inherit; font-size: 0.8rem; color: inherit;
-  background: transparent; border: 1px solid rgba(127, 127, 127, 0.35); border-radius: 8px; padding: 3px 10px;
+  background: transparent; border: 1px solid rgba(127,127,127, 0.35); border-radius: 8px; padding: 3px 10px;
   cursor: pointer; opacity: 0.85; transition: background 0.15s, opacity 0.15s; }
-button:hover { background: rgba(127, 127, 127, 0.12); opacity: 1; }
-button.activo { border-color: #2563eb; color: #2563eb; opacity: 1; }
+button:hover { background: rgba(127,127,127, 0.12); opacity: 1; }
+button.activo { border-color: #3069B2; color: #3069B2; opacity: 1; }
 svg { width: 15px; height: 15px; fill: currentColor; }
 """,
     js=_JS_COMUN + r"""
@@ -401,12 +401,12 @@ _AJUSTES = st.components.v2.component(
 .panel { font-size: 0.92rem; color: inherit; }
 .fila { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; cursor: pointer; }
 .campo { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; font-size: 0.85rem; }
-select { font: inherit; color: inherit; background: transparent; border: 1px solid rgba(127, 127, 127, 0.35);
+select { font: inherit; color: inherit; background: transparent; border: 1px solid rgba(127,127,127, 0.35);
   border-radius: 8px; padding: 6px 8px; }
 select option, select optgroup { color: #111; }
-button { font: inherit; color: inherit; background: transparent; border: 1px solid rgba(127, 127, 127, 0.35);
+button { font: inherit; color: inherit; background: transparent; border: 1px solid rgba(127,127,127, 0.35);
   border-radius: 8px; padding: 6px 12px; cursor: pointer; }
-button:hover { background: rgba(127, 127, 127, 0.12); }
+button:hover { background: rgba(127,127,127, 0.12); }
 .nota { font-size: 0.8rem; opacity: 0.75; margin: 8px 0 0; }
 """,
     js=_JS_COMUN + r"""
@@ -460,7 +460,7 @@ export default function ({ parentElement, data, setTriggerValue }) {
 """,
 )
 
-_PRUEBA = "Hola, soy tu tutor de PRACTIC_APP. Así sonarán mis explicaciones."
+_PRUEBA = "Hola, soy TutorBravo, tu tutor. Así sonarán mis explicaciones."
 
 
 def _datos_base(texto: str, clave: str) -> dict:

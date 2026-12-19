@@ -78,10 +78,10 @@ def _libro() -> str:
     estrella = '<path class="rel" d="M0 -5C.8 -1.6 1.6 -.8 5 0C1.6 .8 .8 1.6 0 5C-.8 1.6 -1.6 .8 -5 0C-1.6 -.8 -.8 -1.6 0 -5Z"/>'
     particulas = [
         (84, "#F59E0B", -10, "-20deg", "0s", estrella),
-        (132, "#10B981", 12, "25deg", ".7s", '<path class="hue" d="M0 -4V4M-4 0H4"/>'),
-        (104, "#F472B6", -4, "0deg", "1.4s", '<circle class="hue" r="3.6"/>'),
-        (152, "#38BDF8", 6, "-25deg", "2.1s", '<path class="rel" d="M0 -5L4.5 0L0 5L-4.5 0Z"/>'),
-        (66, "#38BDF8", -6, "20deg", "2.6s", '<path class="hue" d="M0 -4V4M-4 0H4"/>'),
+        (132, "#05B58A", 12, "25deg", ".7s", '<path class="hue" d="M0 -4V4M-4 0H4"/>'),
+        (104, "#3BCAA9", -4, "0deg", "1.4s", '<circle class="hue" r="3.6"/>'),
+        (152, "#3DC7FC", 6, "-25deg", "2.1s", '<path class="rel" d="M0 -5L4.5 0L0 5L-4.5 0Z"/>'),
+        (66, "#3DC7FC", -6, "20deg", "2.6s", '<path class="hue" d="M0 -4V4M-4 0H4"/>'),
     ]
     sube = "".join(f'<g transform="translate({x} 22)"><g class="est-sube" style="--dx:{dx}px;--r:{r};--d:{d};color:{c}">{f}</g></g>'
                    for x, c, dx, r, d, f in particulas)

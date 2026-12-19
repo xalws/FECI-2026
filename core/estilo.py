@@ -4,10 +4,12 @@ Toda la apariencia vive aquí y en .streamlit/config.toml (colores y tipografía
 llaman a estas funciones (encabezado, titulo, datos, anillo, lista...) y no repiten CSS.
 Todo texto que viene del usuario o de la base de datos se escapa antes de insertarlo en HTML.
 """
+import base64
 import html
 import random
 import re
 from datetime import datetime, timezone
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import streamlit as st
@@ -15,21 +17,23 @@ import streamlit as st
 from core.estudiante import CSS_ESTUDIANTE
 
 ZONA_POR_DEFECTO = "America/Ciudad_Juarez"
-NOMBRE_APP = "PRACTIC_APP"
+NOMBRE_APP = "TutorBravo"
+NOMBRE_HTML = "Tutor<em>Bravo</em>"  # «Bravo» va en verde UT, como en el logo (#TerritorioBravo de la UTCJ)
 
 # Interruptor de las animaciones «llamativas» (entradas, rebotes, conteos, confeti). Con False la app queda
 # con las transiciones básicas. El navegador también las apaga solo si el usuario pidió «reducir movimiento».
 ANIMACIONES = True
 
-# (color del ícono/acento, fondo suave)
+# (color del ícono/acento, fondo suave). Paleta de la UTCJ: azul profundo, verde UT y cian. Los nombres de los
+# tonos («indigo», «violeta», «rosa»...) se conservan porque las pantallas los usan; solo cambian los colores.
 TONOS = {
-    "indigo": ("#0B3D91", "#EAF1FC"),
-    "violeta": ("#1F63C9", "#EAF1FC"),
-    "cielo": ("#0284C7", "#E0F2FE"),
-    "verde": ("#059669", "#ECFDF5"),
+    "indigo": ("#033C74", "#E6EFF8"),
+    "violeta": ("#3069B2", "#E6EFF8"),
+    "cielo": ("#0A8FC4", "#E1F3FA"),
+    "verde": ("#007A62", "#E0F5EE"),
     "ambar": ("#D97706", "#FFFBEB"),
     "rojo": ("#DC2626", "#FEF2F2"),
-    "rosa": ("#DB2777", "#FDF2F8"),
+    "rosa": ("#067A73", "#E3F4F2"),
 }
 
 # Íconos de línea (estilo Lucide). Incluye los que ya usaban las pantallas para no cambiar su aspecto.
@@ -72,8 +76,16 @@ ICONOS = {
 }
 
 
-TONOS_OSCURO = {"indigo": "#6EA0F0", "violeta": "#8DB6F5", "cielo": "#38BDF8", "verde": "#34D399", "ambar": "#FBBF24",
-                "rojo": "#F87171", "rosa": "#F472B6"}
+TONOS_OSCURO = {"indigo": "#5BA8E8", "violeta": "#8FC6F2", "cielo": "#3DC7FC", "verde": "#03D58F", "ambar": "#FBBF24",
+                "rojo": "#F87171", "rosa": "#3BCAA9"}
+
+
+# Verde de las gráficas: el del logo de la UTCJ en tema claro y el verde menta de sus carteles en el oscuro
+VERDE_GRAFICA = ("#009478", "#03D58F")
+
+
+def _verde_grafica() -> str:
+    return VERDE_GRAFICA[1] if es_oscuro() else VERDE_GRAFICA[0]
 
 
 def _tono(nombre: str) -> tuple[str, str]:
@@ -90,6 +102,46 @@ def svg(nombre: str, tam: int = 22, color: str = "currentColor", grosor: float =
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{tam}" height="{tam}" viewBox="0 0 24 24" fill="none" '
             f'stroke="{color}" stroke-width="{grosor}" stroke-linecap="round" stroke-linejoin="round" '
             f'aria-hidden="true">{ICONOS.get(nombre, ICONOS["circle"])}</svg>')
+
+
+ASSETS = Path(__file__).resolve().parent.parent / "assets"
+LOGO_UTCJ = ASSETS / "utcj.png"
+NOMBRE_UTCJ = "Universidad Tecnológica de Ciudad Juárez"
+# La mascota: un toro culturista modelado en Blender. Los tres bustos comparten encuadre (solo cambian los brazos),
+# así que se pueden encimar y alternar sin que el cuerpo brinque. La primera pose es la del logo.
+POSES_TORO = ("toro_busto.png", "toro_busto_un_brazo.png", "toro_busto_jarras.png")
+
+
+@st.cache_resource
+def _png_uri(nombre: str) -> str:
+    """Una imagen de assets/ como data URI (Streamlit no sirve esos archivos por URL)."""
+    return "data:image/png;base64," + base64.b64encode((ASSETS / nombre).read_bytes()).decode()
+
+
+def toro(clase: str = "", atributos: str = "") -> str:
+    """El toro en su cuadro verde UT, en doble bíceps. Al pasar el mouse muestra sus otras dos poses una sola vez y
+    vuelve a la primera (solo si las animaciones están prendidas)."""
+    poses = "".join(f'<img class="tu-pose" src="{_png_uri(n)}" alt="">' for n in POSES_TORO)
+    return (f'<span class="tu-toro {clase}" {atributos} role="img" aria-label="{NOMBRE_APP}: un toro haciendo poses '
+            f'de culturismo"><span class="tu-toro-marco">{poses}</span></span>')
+
+
+@st.cache_resource
+def _logo_utcj_uri() -> str:
+    """El logo de la UTCJ como data URI (se incrusta en el HTML: Streamlit no sirve archivos de assets/ por URL)."""
+    return "data:image/png;base64," + base64.b64encode(LOGO_UTCJ.read_bytes()).decode()
+
+
+def logo_utcj(clase: str = "", alto: int = 40) -> str:
+    """Etiqueta <img> con el logo de la UTCJ (letras blancas con filo verde: se lee sobre fondos azules y claros)."""
+    return (f'<img class="tu-utcj {clase}" src="{_logo_utcj_uri()}" alt="Logo de la {NOMBRE_UTCJ}" '
+            f'style="height:{alto}px">')
+
+
+def sello_lateral() -> None:
+    """Logo de la UTCJ al pie del menú lateral, encima de la tarjeta del usuario."""
+    with st.sidebar.container(key="sello_utcj"):
+        st.markdown(f'<div class="tu-sello">{logo_utcj("", 34)}<span>{NOMBRE_UTCJ}</span></div>', unsafe_allow_html=True)
 
 
 def _html(contenido: str) -> None:
@@ -133,7 +185,7 @@ def titulo(icono: str, texto: str, nivel: int = 3) -> None:
 
 
 def encabezado(titulo: str, subtitulo: str = "", icono: str = "book", chips=(), compacto: bool = False) -> None:
-    """Encabezado principal de cada pantalla, con degradado animado.
+    """Encabezado principal de cada pantalla: azul UTCJ liso, título como el de sus carteles y franjas verde y cian.
 
     `chips`: textos cortos, o pares (ícono, texto), que se muestran como etiquetas bajo el título.
     """
@@ -148,7 +200,8 @@ def encabezado(titulo: str, subtitulo: str = "", icono: str = "book", chips=(), 
     _html(f'<div class="tu-hero{" tu-hero-compacto" if compacto else ""}"><i class="tu-hero-brillo"></i>'
           f'<div class="tu-hero-fila">'
           f'<div class="tu-hero-icono">{svg(icono, 26)}</div><div class="tu-hero-textos">'
-          f'<div class="tu-hero-titulo" role="heading" aria-level="1">{_e(titulo)}</div>{sub}</div></div>'
+          f'<div class="tu-hero-titulo" role="heading" aria-level="1">{_e(titulo)}</div>{sub}</div>'
+          f'{logo_utcj("tu-hero-utcj", 38)}</div>'
           f'{fila_chips}</div>')
 
 
@@ -288,15 +341,13 @@ def grafica_xp_semanal(filas: list[dict]) -> None:
 
     df = pd.DataFrame(filas)
     df["etiqueta"] = pd.to_datetime(df["semana"]).dt.strftime("%d/%m")
-    color = TONOS["indigo"][0]
-    relleno = alt.Gradient(gradient="linear", x1=1, x2=1, y1=1, y2=0,
-                           stops=[alt.GradientStop(color="rgba(11,61,145,0.02)", offset=0),
-                                  alt.GradientStop(color="rgba(11,61,145,0.38)", offset=1)])
+    color = _verde_grafica()
     base = alt.Chart(df).encode(
         x=alt.X("etiqueta:O", sort=None, title="Semana (lunes)", axis=alt.Axis(labelAngle=0)),
         y=alt.Y("xp:Q", title="XP", scale=alt.Scale(domainMin=0)),
         tooltip=[alt.Tooltip("etiqueta:O", title="Semana del"), alt.Tooltip("xp:Q", title="XP")])
-    capas = (base.mark_area(line={"color": color, "strokeWidth": 2.5}, color=relleno, interpolate="monotone")
+    capas = (base.mark_area(line={"color": color, "strokeWidth": 2.5}, color=color, fillOpacity=0.16,
+                            interpolate="monotone")
              + base.mark_point(filled=True, size=80, color=color))
     st.altair_chart(capas.properties(height=220), width="stretch")
 
@@ -313,7 +364,7 @@ def grafica_barras(df, categoria: str, valor: str, titulo_valor: str, maximo: fl
         color = alt.Color(f"{color_por}:N", title=None, legend=alt.Legend(orient="bottom"),
                           scale=alt.Scale(domain=list(colores), range=list(colores.values())))
     else:
-        color = alt.value(TONOS["indigo"][0])
+        color = alt.value(_verde_grafica())
     grafica = (alt.Chart(df).mark_bar(cornerRadiusEnd=6)
                .encode(x=alt.X(f"{valor}:Q", **eje_x),
                        y=alt.Y(f"{categoria}:N", title=None, sort="-x", axis=alt.Axis(labelLimit=230)),
@@ -328,16 +379,14 @@ def grafica_fechas(df, fecha: str, valor: str, titulo_valor: str) -> None:
     """Área con puntos por día, con fechas en formato día/mes."""
     import altair as alt
 
-    color = TONOS["indigo"][0]
-    relleno = alt.Gradient(gradient="linear", x1=1, x2=1, y1=1, y2=0,
-                           stops=[alt.GradientStop(color="rgba(11,61,145,0.02)", offset=0),
-                                  alt.GradientStop(color="rgba(11,61,145,0.32)", offset=1)])
+    color = _verde_grafica()
     base = alt.Chart(df).encode(
         x=alt.X(f"{fecha}:T", title=None, axis=alt.Axis(format="%d/%m", labelAngle=0, tickCount="day")),
         y=alt.Y(f"{valor}:Q", title=titulo_valor),
         tooltip=[alt.Tooltip(f"{fecha}:T", title="Fecha", format="%d/%m/%Y"),
                  alt.Tooltip(f"{valor}:Q", title=titulo_valor)])
-    capas = (base.mark_area(line={"color": color, "strokeWidth": 2.5}, color=relleno, interpolate="monotone")
+    capas = (base.mark_area(line={"color": color, "strokeWidth": 2.5}, color=color, fillOpacity=0.16,
+                            interpolate="monotone")
              + base.mark_point(filled=True, size=70, color=color))
     st.altair_chart(capas.properties(height=260), width="stretch")
 
@@ -399,7 +448,7 @@ def carga_html(mensaje: str = "Preparando tu espacio de estudio…") -> str:
     """
     letras = "".join(f'<span style="--i:{n}" aria-hidden="true">{_e(c)}</span>' for n, c in enumerate(NOMBRE_APP, 1))
     return (f'<div class="tu-carga" role="status" aria-live="polite"><div class="tu-carga-centro">'
-            f'<div class="tu-carga-marca"><span class="tu-carga-logo" style="--i:0">{svg("cap", 36)}</span>'
+            f'<div class="tu-carga-marca">{toro("tu-carga-logo", "style='--i:0'")}'
             f'<div class="tu-carga-nombre" aria-label="{_e(NOMBRE_APP)}">{letras}</div></div>'
             f'<div class="tu-carga-texto">{_e(mensaje)}</div><div class="tu-carga-barra"><i></i></div></div></div>')
 
@@ -420,50 +469,61 @@ def marca_acceso() -> None:
                "Niveles por tema, unidad y materia, según la retícula oficial.")]
     filas = "".join(f'<div class="tu-rasgo"><span class="tu-rasgo-icono">{svg(i, 20)}</span>'
                     f'<div><b>{_e(t)}</b><span>{_e(d)}</span></div></div>' for i, t, d in rasgos)
-    _html(f'<div class="tu-acceso-hero"><div class="tu-acceso-marca"><span class="tu-acceso-logo">'
-          f'{svg("cap", 30)}</span><div><div class="tu-acceso-nombre">{NOMBRE_APP}</div>'
+    _html(f'<div class="tu-acceso-hero"><div class="tu-acceso-marca">'
+          f'{toro("tu-acceso-logo")}<div><div class="tu-acceso-nombre">{NOMBRE_HTML}</div>'
           f'<div class="tu-acceso-lema">Estudia a tu ritmo, con tu propio material</div></div></div>'
-          f'<div class="tu-acceso-titulo">Aprende con un tutor que conoce tu clase</div>'
+          f'<div class="tu-acceso-titulo">Aprende con un tutor <em>que conoce tu clase</em></div>'
           f'<div class="tu-acceso-texto">Pregunta, practica y mide tu avance con el contenido que sube tu '
-          f'maestro, sin distracciones.</div><div class="tu-rasgos">{filas}</div></div>')
+          f'maestro, sin distracciones.</div><div class="tu-rasgos">{filas}</div>'
+          f'<div class="tu-acceso-pie">{logo_utcj("", 46)}<span>{NOMBRE_UTCJ}</span></div>'
+          f'<div class="tu-lema-ut"><i>Todos somos</i> #Territorio Bravo</div></div>')
 
 
 # ---------------------------------------------------------------------------------------------------------------
 # Hoja de estilos
 # ---------------------------------------------------------------------------------------------------------------
 CSS = """
-:root{--est-mochila:#1F63C9;--est-papel:#FFFFFF;--tu-indigo:#0B3D91;--tu-violeta:#1F63C9;--tu-cielo:#0EA5E9;--tu-tinta:#0B1F44;--tu-gris:#64748B;
---tu-borde:#DCE5F3;--tu-suave:#EAF1FC;--tu-degradado:linear-gradient(135deg,#0B3D91 0%,#1F63C9 100%);
+/* Colores de la UTCJ, sin degradados: azul liso de fondo y verde UT en todo lo que se toca, avanza o destaca.
+   Sobre el verde menta el texto va en marino (como las píldoras de sus carteles); el verde del logo es el de las gráficas
+   y barras, y el verde profundo el del texto verde sobre blanco. */
+:root{--ut-azul:#033C74;--ut-verde:#03D58F;--ut-verde-hover:#2DE3A6;--ut-marino:#0A192E;--ut-cian:#3DC7FC;
+--tu-verde-ui:#009478;--tu-verde-texto:#007A62;--tu-verde-suave:#E0F5EE;
+--est-mochila:#3069B2;--est-papel:#FFFFFF;--tu-indigo:#033C74;--tu-violeta:#3069B2;--tu-cielo:#0A8FC4;--tu-tinta:#0A2142;--tu-gris:#64748B;
+--tu-borde:#D3E0EE;--tu-suave:#E6EFF8;
 --tu-sombra:0 1px 2px rgba(11,31,68,.05),0 6px 20px rgba(11,31,68,.06);
 --tu-sombra-alta:0 2px 6px rgba(11,31,68,.07),0 16px 34px rgba(11,31,68,.11);
---tu-lateral:#0A1B3D;--tu-texto:#334155;--tu-sup:#fff;--tu-pista:#DEE7F5;--tu-burbuja:linear-gradient(135deg,#EAF1FC,#EAF1FC);}
+--tu-lateral:#042F5E;--tu-texto:#334155;--tu-sup:#fff;--tu-pista:#D9E5F1;--tu-burbuja:#E6EFF8;}
 [style*="--fondo"]{--fondo:color-mix(in srgb,var(--color) 13%,transparent)!important}
 @keyframes tu-aparecer{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-@keyframes tu-degradado{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
 @keyframes tu-flotar{0%,100%{transform:translate(0,0)}50%{transform:translate(-10px,12px)}}
-@keyframes tu-latido{0%,100%{box-shadow:0 0 0 0 rgba(11,61,145,.35)}50%{box-shadow:0 0 0 8px rgba(11,61,145,0)}}
+@keyframes tu-latido{0%,100%{box-shadow:0 0 0 0 rgba(3,60,116,.35)}50%{box-shadow:0 0 0 8px rgba(3,60,116,0)}}
 
 /* Lienzo general */
 [data-testid="stMainBlockContainer"]{max-width:1180px;padding-top:3.6rem;padding-bottom:4rem}
-[data-testid="stHeader"]{background:rgba(246,247,251,.78);backdrop-filter:blur(10px)}
+[data-testid="stHeader"]{background:rgba(244,248,251,.78);backdrop-filter:blur(10px)}
 [data-testid="stAppDeployButton"]{display:none}
 hr{border-color:var(--tu-borde)!important}
-[data-testid="stSidebar"] hr{border-color:rgba(157,187,240,.16)!important;margin:1.1rem 0!important}
+[data-testid="stSidebar"] hr{border-color:rgba(143,211,244,.16)!important;margin:1.1rem 0!important}
 
-/* Encabezado principal */
-.tu-hero{position:relative;overflow:hidden;border-radius:22px;padding:26px 30px;margin:0 0 1.3rem;color:#fff;
-background:#0B3D91;
-box-shadow:0 20px 44px -22px rgba(11,61,145,.65)}
+/* Encabezado principal, como los carteles de la UTCJ: azul liso, título condensado en cursiva y mayúsculas, la primera
+   etiqueta como píldora verde y dos franjas inclinadas (verde y cian) en el borde derecho */
+.tu-hero{position:relative;overflow:hidden;border-radius:22px;padding:26px 132px 26px 30px;margin:0 0 1.3rem;color:#fff;
+background:var(--ut-azul);box-shadow:0 20px 44px -22px rgba(3,60,116,.65)}
+.tu-hero::before,.tu-hero::after{content:"";position:absolute;top:-40px;bottom:-40px;transform:skewX(-18deg);pointer-events:none}
+.tu-hero::before{right:44px;width:30px;background:var(--ut-verde)}
+.tu-hero::after{right:12px;width:12px;background:var(--ut-cian)}
 .tu-hero-fila{position:relative;z-index:1;display:flex;align-items:center;gap:16px}
 .tu-hero-icono{width:54px;height:54px;flex-shrink:0;border-radius:16px;display:flex;align-items:center;justify-content:center;
-background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(6px);color:#fff}
-.tu-hero-titulo{font-family:"Plus Jakarta Sans",sans-serif;font-size:1.85rem;font-weight:800;line-height:1.15;letter-spacing:-.01em;color:#fff}
-.tu-hero-sub{margin-top:4px;font-size:1rem;color:rgba(255,255,255,.86)}
+background:var(--ut-verde);color:var(--ut-marino)}
+.tu-hero-titulo{font-family:"Barlow Condensed","Plus Jakarta Sans",sans-serif;font-style:italic;font-weight:800;font-size:2.35rem;line-height:1;
+letter-spacing:.01em;text-transform:uppercase;color:#fff}
+.tu-hero-sub{margin-top:6px;font-size:1rem;color:rgba(255,255,255,.86)}
 .tu-chips{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .tu-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;font-size:.82rem;font-weight:600;
-background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.26);color:#fff;backdrop-filter:blur(4px)}
-.tu-hero-compacto{padding:18px 24px}
-.tu-hero-compacto .tu-hero-titulo{font-size:1.45rem}
+background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.24);color:#fff}
+.tu-chip:first-child{background:var(--ut-verde);border-color:var(--ut-verde);color:var(--ut-marino);font-weight:700}
+.tu-hero-compacto{padding:18px 120px 18px 24px}
+.tu-hero-compacto .tu-hero-titulo{font-size:1.9rem}
 .tu-hero-compacto .tu-hero-icono{width:44px;height:44px;border-radius:13px}
 
 /* Títulos de sección con ícono */
@@ -471,9 +531,9 @@ background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.26);color:#f
 .tit h1,.tit h2,.tit h3,.tit h4,.tit h5{margin:0!important;padding:0!important;color:var(--tu-tinta)}
 .tit h3{font-size:1.18rem}.tit h4{font-size:1.04rem}
 .tit-icono{width:34px;height:34px;flex-shrink:0;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;
-background:var(--tu-suave);color:var(--tu-indigo)}
-[data-testid="stSidebar"] .tit h1,[data-testid="stSidebar"] .tit h2,[data-testid="stSidebar"] .tit h3,[data-testid="stSidebar"] .tit h4{color:#EAF1FC}
-[data-testid="stSidebar"] .tit-icono{background:rgba(157,187,240,.14);color:#9DBBF0}
+background:var(--tu-verde-suave);color:var(--tu-verde-texto)}
+[data-testid="stSidebar"] .tit h1,[data-testid="stSidebar"] .tit h2,[data-testid="stSidebar"] .tit h3,[data-testid="stSidebar"] .tit h4{color:#E6EFF8}
+[data-testid="stSidebar"] .tit-icono{background:rgba(3,213,143,.16);color:var(--ut-verde)}
 
 /* Tarjetas de datos */
 .tu-datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:14px;margin:.2rem 0 1.2rem}
@@ -484,7 +544,8 @@ transition:transform .18s ease,box-shadow .18s ease;animation:tu-aparecer .45s e
 .tu-dato-icono{width:36px;height:36px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;
 background:var(--fondo);color:var(--color);flex-shrink:0}
 .tu-dato-etiqueta{font-size:.84rem;font-weight:600;color:var(--tu-gris);line-height:1.2}
-.tu-dato-valor{margin-top:12px;font-family:"Plus Jakarta Sans",sans-serif;font-size:1.7rem;font-weight:800;color:var(--tu-tinta);line-height:1.1}
+.tu-dato-valor{margin-top:10px;font-family:"Barlow Condensed","Plus Jakarta Sans",sans-serif;font-style:italic;font-size:2.15rem;font-weight:800;
+color:var(--tu-tinta);line-height:1.05}
 .tu-dato-detalle{margin-top:4px;font-size:.78rem;color:var(--tu-gris)}
 
 /* Insignias */
@@ -496,10 +557,11 @@ background:var(--fondo);color:var(--color)}
 .tu-anillo-tarjeta{display:flex;align-items:center;gap:22px;background:var(--tu-sup);border:1px solid var(--tu-borde);border-radius:20px;
 padding:18px 22px;margin:.3rem 0 1rem;box-shadow:var(--tu-sombra);animation:tu-aparecer .45s ease-out backwards}
 .tu-anillo{width:104px;height:104px;flex-shrink:0;border-radius:50%;display:flex;align-items:center;justify-content:center;
-background:conic-gradient(#0B3D91 0%,#1F63C9 calc(var(--tu-p)*1%),var(--tu-pista) calc(var(--tu-p)*1%))}
+background:conic-gradient(var(--tu-verde-ui) calc(var(--tu-p)*1%),var(--tu-pista) calc(var(--tu-p)*1%))}
 .tu-anillo-centro{width:80px;height:80px;border-radius:50%;background:var(--tu-sup);display:flex;flex-direction:column;align-items:center;
-justify-content:center;font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;font-size:1.35rem;color:var(--tu-tinta)}
-.tu-anillo-centro small{font-family:Inter,sans-serif;font-size:.62rem;font-weight:700;color:var(--tu-gris);text-transform:uppercase;letter-spacing:.08em}
+justify-content:center;font-family:"Barlow Condensed","Plus Jakarta Sans",sans-serif;font-style:italic;font-weight:800;font-size:1.75rem;
+line-height:1;color:var(--tu-tinta)}
+.tu-anillo-centro small{margin-top:2px;font-family:Inter,sans-serif;font-style:normal;font-size:.62rem;font-weight:700;color:var(--tu-gris);text-transform:uppercase;letter-spacing:.08em}
 .tu-anillo-titulo{font-family:"Plus Jakarta Sans",sans-serif;font-size:1.15rem;font-weight:800;color:var(--tu-tinta);margin-bottom:6px}
 .tu-anillo-detalle{margin-top:8px;font-size:.88rem;color:var(--tu-gris)}
 
@@ -523,7 +585,8 @@ box-shadow:var(--tu-sombra);transition:transform .18s ease,box-shadow .18s ease;
 white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
 [data-testid="stMetricLabel"] p{color:var(--tu-gris);font-weight:600}
 [data-testid="stMetricLabel"] span[role="img"]{color:var(--tu-indigo)}
-[data-testid="stMetricValue"]{font-size:1.6rem;color:var(--tu-tinta);line-height:1.2}
+[data-testid="stMetricValue"]{font-family:"Barlow Condensed","Plus Jakarta Sans",sans-serif;font-style:italic;font-size:2rem;color:var(--tu-tinta);
+line-height:1.15}
 
 /* Contenedores con borde como tarjetas */
 [data-testid="stMainBlockContainer"] [data-testid="stLayoutWrapper"]>[data-testid="stVerticalBlock"][data-test-scroll-behavior]{
@@ -535,23 +598,25 @@ box-shadow:0 1px 2px rgba(11,31,68,.04)}
 [data-testid="stAlert"]>div{border-radius:14px}
 
 /* Botones */
-[data-testid^="stBaseButton-primary"]{background:var(--tu-degradado)!important;border:0!important;color:#fff!important;
-box-shadow:0 8px 18px -8px rgba(11,61,145,.65);transition:transform .15s ease,box-shadow .15s ease,filter .15s ease}
-[data-testid^="stBaseButton-primary"]:hover{transform:translateY(-1px);filter:brightness(1.07);box-shadow:0 12px 24px -10px rgba(11,61,145,.75)}
+[data-testid^="stBaseButton-primary"]{background:var(--ut-verde)!important;border:0!important;color:var(--ut-marino)!important;
+box-shadow:0 8px 18px -8px rgba(0,148,120,.7);transition:transform .15s ease,box-shadow .15s ease,background .15s ease}
+[data-testid^="stBaseButton-primary"] p{font-weight:700}
+[data-testid^="stBaseButton-primary"]:hover{transform:translateY(-1px);background:var(--ut-verde-hover)!important;box-shadow:0 12px 24px -10px rgba(0,148,120,.8)}
+[data-testid^="stBaseButton-primary"]:disabled{opacity:.5;box-shadow:none}
 [data-testid^="stBaseButton-primary"]:active{transform:translateY(0)}
 [data-testid="stMainBlockContainer"] [data-testid^="stBaseButton-secondary"]{background:var(--tu-sup);border:1px solid var(--tu-borde);
 color:var(--tu-tinta);transition:transform .15s ease,border-color .15s ease,color .15s ease,background .15s ease}
-[data-testid="stMainBlockContainer"] [data-testid^="stBaseButton-secondary"]:hover{border-color:var(--tu-violeta);color:var(--tu-violeta);
-background:var(--tu-suave);transform:translateY(-1px)}
-[data-testid="stSidebar"] [data-testid^="stBaseButton-secondary"]{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);color:#DCE8FB}
-[data-testid="stSidebar"] [data-testid^="stBaseButton-secondary"]:hover{background:rgba(255,255,255,.12);border-color:#9DBBF0;color:#fff}
+[data-testid="stMainBlockContainer"] [data-testid^="stBaseButton-secondary"]:hover{border-color:var(--tu-verde-texto);color:var(--tu-verde-texto);
+background:var(--tu-verde-suave);transform:translateY(-1px)}
+[data-testid="stSidebar"] [data-testid^="stBaseButton-secondary"]{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);color:#DDEBFA}
+[data-testid="stSidebar"] [data-testid^="stBaseButton-secondary"]:hover{background:rgba(255,255,255,.12);border-color:var(--ut-verde);color:#fff}
 
 /* Pestañas */
 [data-testid="stTab"] p{font-weight:600}
 
 /* Barras de progreso */
 [data-testid="stProgressBarTrack"]{background:var(--tu-pista);border-radius:999px;overflow:hidden}
-[data-testid="stProgressBarTrack"]>div{background:linear-gradient(90deg,#0B3D91,#1F63C9 60%,#0EA5E9)!important;border-radius:999px;
+[data-testid="stProgressBarTrack"]>div{background:var(--tu-verde-ui)!important;border-radius:999px;
 transition:transform .9s cubic-bezier(.2,.8,.2,1)}
 [data-testid="stSidebar"] [data-testid="stProgressBarTrack"]{background:rgba(255,255,255,.12)}
 
@@ -559,9 +624,9 @@ transition:transform .9s cubic-bezier(.2,.8,.2,1)}
 [data-testid="stChatMessage"]{background:var(--tu-sup);border:1px solid var(--tu-borde);border-radius:18px;padding:.95rem 1.15rem;
 box-shadow:0 1px 2px rgba(11,31,68,.05);animation:tu-aparecer .35s ease-out backwards}
 [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]){background:var(--tu-burbuja);
-border-color:#C5D8F8;margin-left:min(12%,6rem);width:auto;max-width:calc(100% - min(12%,6rem))}
-[data-testid="stChatMessageAvatarAssistant"]{background:var(--tu-degradado)!important;color:#fff!important;border-radius:12px!important}
-[data-testid="stChatMessageAvatarUser"]{background:#0EA5E9!important;color:#fff!important;border-radius:12px!important}
+border-color:#BFD6EE;margin-left:min(12%,6rem);width:auto;max-width:calc(100% - min(12%,6rem))}
+[data-testid="stChatMessageAvatarAssistant"]{background:var(--ut-verde)!important;color:var(--ut-marino)!important;border-radius:12px!important}
+[data-testid="stChatMessageAvatarUser"]{background:#3069B2!important;color:#fff!important;border-radius:12px!important}
 [data-testid="stChatInput"]{border-radius:18px;box-shadow:var(--tu-sombra)}
 
 /* Selectores de modo (radios con key «modo_...») como pestañas tipo píldora */
@@ -572,59 +637,57 @@ transition:background .2s ease,box-shadow .2s ease}
 [class*="st-key-modo_"] [data-testid="stRadioOption"]>div>div:first-child{display:none}
 [class*="st-key-modo_"] [data-testid="stRadioOption"] p{font-weight:600}
 [class*="st-key-modo_"] [data-testid="stRadioOption"]:hover{background:var(--tu-suave)}
-[class*="st-key-modo_"] [data-testid="stRadioOption"][data-selected="true"]{background:var(--tu-degradado);box-shadow:0 8px 18px -8px rgba(11,61,145,.6)}
-[class*="st-key-modo_"] [data-testid="stRadioOption"][data-selected="true"] p,[class*="st-key-modo_"] [data-testid="stRadioOption"][data-selected="true"] span{color:#fff!important}
+[class*="st-key-modo_"] [data-testid="stRadioOption"][data-selected="true"]{background:var(--ut-verde);box-shadow:0 8px 18px -8px rgba(0,148,120,.6)}
+[class*="st-key-modo_"] [data-testid="stRadioOption"][data-selected="true"] p,[class*="st-key-modo_"] [data-testid="stRadioOption"][data-selected="true"] span{color:var(--ut-marino)!important}
 
 /* Opciones del examen como tarjetas seleccionables */
 [class*="st-key-quiz_"] [data-testid="stRadioGroup"]{gap:.6rem;width:100%}
 [class*="st-key-quiz_"] [data-testid="stRadioGroup"]>div{width:100%}
 [class*="st-key-quiz_"] [data-testid="stRadioOption"]{width:100%;margin:0!important;background:var(--tu-sup);border:1.5px solid var(--tu-borde);
 border-radius:14px;padding:.85rem 1rem;cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease,background .15s ease}
-[class*="st-key-quiz_"] [data-testid="stRadioOption"]:hover{border-color:#9DBBF0;transform:translateY(-1px);box-shadow:var(--tu-sombra)}
+[class*="st-key-quiz_"] [data-testid="stRadioOption"]:hover{border-color:#8FD3F4;transform:translateY(-1px);box-shadow:var(--tu-sombra)}
 [class*="st-key-quiz_"] [data-testid="stRadioOption"][data-selected="true"]{border-color:var(--tu-violeta);background:var(--tu-suave);
-box-shadow:0 0 0 4px rgba(31,99,201,.16)}
+box-shadow:0 0 0 4px rgba(48,105,178,.16)}
 [class*="st-key-quiz_"] [data-testid="stRadioOption"] p{font-size:1.02rem}
 
 /* Menú lateral */
 [data-testid="stSidebarNavLink"]{border-radius:10px;margin:2px 0;transition:background .15s ease}
 [data-testid="stSidebarNavLink"]:hover{background:rgba(255,255,255,.07)}
-[data-testid="stSidebarNavLink"][aria-current="page"]{background:linear-gradient(90deg,rgba(47,111,216,.38),rgba(31,99,201,.16))!important}
-[data-testid="stSidebarNavLink"][aria-current="page"] p,[data-testid="stSidebarNavLink"][aria-current="page"] span{color:#fff!important;font-weight:700}
-[data-testid="stNavSectionHeader"]{text-transform:uppercase;letter-spacing:.09em;font-size:.7rem!important;font-weight:700!important;color:#7FA3E0!important}
+[data-testid="stSidebarNavLink"][aria-current="page"]{background:var(--ut-verde)!important;box-shadow:0 8px 18px -10px rgba(3,213,143,.7)}
+[data-testid="stSidebarNavLink"][aria-current="page"] p,[data-testid="stSidebarNavLink"][aria-current="page"] span{color:var(--ut-marino)!important;font-weight:700}
+[data-testid="stNavSectionHeader"]{text-transform:uppercase;letter-spacing:.09em;font-size:.7rem!important;font-weight:700!important;color:var(--ut-verde)!important}
 .tu-usuario{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:rgba(255,255,255,.06);
 border:1px solid rgba(255,255,255,.1);margin:.2rem 0 .4rem}
 .tu-avatar{width:42px;height:42px;flex-shrink:0;border-radius:13px;display:flex;align-items:center;justify-content:center;
-background:linear-gradient(135deg,#2F6FD8,#5B9BEF);color:#fff;font-weight:800;font-size:.95rem;}
+background:var(--ut-verde);color:var(--ut-marino);font-weight:800;font-size:.95rem;}
 .tu-usuario-nombre{color:#fff;font-weight:700;font-size:.95rem;line-height:1.25}
 .tu-rol{display:inline-block;margin-top:3px;padding:1px 9px;border-radius:999px;font-size:.66rem;font-weight:800;text-transform:uppercase;letter-spacing:.07em}
-.tu-rol-alumno{background:rgba(14,165,233,.2);color:#7DD3FC}.tu-rol-maestro{background:rgba(16,185,129,.2);color:#6EE7B7}
+.tu-rol-alumno{background:rgba(10,143,196,.2);color:#7DD3FC}.tu-rol-maestro{background:rgba(5,181,138,.2);color:#7AF0C8}
 .tu-rol-admin{background:rgba(245,158,11,.2);color:#FCD34D}
 
 /* Pantalla de carga: ola de izquierda a derecha (ícono y letras), ondas alrededor del ícono y barra de avance */
-.tu-carga{position:fixed;inset:0;z-index:1000002;display:flex;align-items:center;justify-content:center;background:#0B3D91;color:#fff;
+.tu-carga{position:fixed;inset:0;z-index:1000002;display:flex;align-items:center;justify-content:center;background:#033C74;color:#fff;
 opacity:0;animation:tu-carga-entra .3s ease .3s forwards}
 .tu-carga-centro{display:flex;flex-direction:column;align-items:center;gap:18px;padding:0 24px;text-align:center}
 .tu-carga-marca{display:flex;align-items:center;justify-content:center;gap:16px}
 .tu-carga-logo{position:relative;flex-shrink:0;width:68px;height:68px;border-radius:21px;display:flex;align-items:center;justify-content:center;
-background:linear-gradient(135deg,#2F6FD8,#5B9BEF);box-shadow:0 14px 34px -14px rgba(0,0,0,.6);
+background:var(--ut-verde);color:var(--ut-marino);box-shadow:0 14px 34px -14px rgba(0,0,0,.6);
 animation:tu-carga-ola 1.6s ease-in-out calc(var(--i)*.09s + .3s) infinite}
 .tu-carga-logo::before{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid rgba(255,255,255,.6);
 animation:tu-carga-onda 1.8s ease-out .3s infinite}
 .tu-carga-logo::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
 background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);background-size:260% 100%;background-position:160% 0;
 animation:tu-carga-brillo 2.2s ease-in-out .5s infinite}
-.tu-carga-logo svg{animation:tu-carga-birrete 1.6s ease-in-out .3s infinite;transform-origin:50% 60%}
 .tu-carga-nombre{display:flex;font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;font-size:clamp(1.55rem,6vw,2.7rem);letter-spacing:.03em;line-height:1}
 .tu-carga-nombre span{display:inline-block;animation:tu-carga-ola 1.6s ease-in-out calc(var(--i)*.09s + .3s) infinite}
 .tu-carga-texto{font-size:.95rem;color:rgba(255,255,255,.78)}
 .tu-carga-barra{width:min(340px,74vw);height:8px;border-radius:999px;background:rgba(255,255,255,.2);overflow:hidden;margin-top:4px}
-.tu-carga-barra i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#9DBBF0,#fff);animation:tu-carga-barra 7s cubic-bezier(.08,.75,.2,1) .3s forwards}
+.tu-carga-barra i{display:block;height:100%;width:0;border-radius:999px;background:var(--ut-verde);animation:tu-carga-barra 7s cubic-bezier(.08,.75,.2,1) .3s forwards}
 @keyframes tu-carga-entra{to{opacity:1}}
 @keyframes tu-carga-barra{to{width:93%}}
 @keyframes tu-carga-ola{0%,55%,100%{transform:translateY(0) scale(1)}28%{transform:translateY(-14px) scale(1.08)}}
 @keyframes tu-carga-onda{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.7);opacity:0}}
 @keyframes tu-carga-brillo{0%,40%{background-position:160% 0}80%,100%{background-position:-60% 0}}
-@keyframes tu-carga-birrete{0%,55%,100%{transform:rotate(0)}28%{transform:rotate(-12deg) scale(1.12)}42%{transform:rotate(7deg)}}
 @media (prefers-reduced-motion:reduce){.tu-carga{display:none}}
 [data-testid="stElementContainer"]:has(.tu-carga){position:absolute;width:0;height:0;opacity:1!important}
 
@@ -676,16 +739,16 @@ padding:22px 18px;box-shadow:var(--tu-sombra);margin:.3rem 0 1rem}
 .tu-rank{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .tu-rank-nombre{font-weight:700;color:var(--tu-tinta)}.tu-rank-det{font-size:.8rem;color:var(--tu-gris);flex:1}
 .tu-rank-xp{font-size:.85rem;color:var(--tu-gris)}.tu-rank-xp b{font-size:1.05rem;color:var(--tu-tinta)}
-.tu-yo{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.66rem;font-weight:800;background:var(--tu-violeta);color:#fff;vertical-align:1px}
+.tu-yo{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.66rem;font-weight:800;background:var(--ut-verde);color:var(--ut-marino);vertical-align:1px}
 
 /* Calendario de actividad y logros */
 .tu-cal-tarjeta{background:var(--tu-sup);border:1px solid var(--tu-borde);border-radius:18px;padding:16px 18px;box-shadow:var(--tu-sombra);margin:.2rem 0 1rem}
 .tu-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 .tu-cal-dia{text-align:center;font-size:.7rem;font-weight:700;color:var(--tu-gris);letter-spacing:.06em}
 .tu-cal-celda{display:block;aspect-ratio:1.7;border-radius:8px;background:var(--tu-pista);min-height:18px}
-.tu-cal-celda.n1{background:color-mix(in srgb,var(--tu-violeta) 38%,var(--tu-pista))}
-.tu-cal-celda.n2{background:color-mix(in srgb,var(--tu-violeta) 72%,var(--tu-pista))}
-.tu-cal-celda.n3{background:var(--tu-indigo)}
+.tu-cal-celda.n1{background:color-mix(in srgb,var(--tu-verde-ui) 32%,var(--tu-pista))}
+.tu-cal-celda.n2{background:color-mix(in srgb,var(--tu-verde-ui) 66%,var(--tu-pista))}
+.tu-cal-celda.n3{background:var(--tu-verde-ui)}
 .tu-cal-celda.futuro{background:transparent;border:1px dashed var(--tu-borde)}
 .tu-cal-celda.hoy{outline:2px solid var(--tu-violeta);outline-offset:2px}
 .tu-cal-celda.tarea{position:relative}
@@ -704,7 +767,7 @@ box-shadow:var(--tu-sombra)}
 .tu-logro-texto{font-size:.82rem;color:var(--tu-gris);line-height:1.35;flex:1}
 .tu-logro-ok{display:inline-flex;align-items:center;gap:5px;font-size:.78rem;font-weight:700;color:var(--color);margin-top:4px}
 .tu-logro-barra{height:6px;border-radius:999px;background:var(--tu-pista);overflow:hidden;margin-top:6px}
-.tu-logro-barra i{display:block;height:100%;border-radius:999px;background:var(--tu-violeta)}
+.tu-logro-barra i{display:block;height:100%;border-radius:999px;background:var(--tu-verde-ui)}
 .tu-logro-avance{font-size:.74rem;font-weight:600;color:var(--tu-gris)}
 .tu-logro.logrado{border-color:color-mix(in srgb,var(--color) 40%,var(--tu-borde))}
 .tu-logro.pendiente .tu-logro-icono{background:var(--tu-pista);color:var(--tu-gris)}
@@ -718,8 +781,8 @@ box-shadow:var(--tu-sombra)}
 .st-key-tarjeta_usuario_link [data-testid="stElementContainer"]:has(a[data-testid="stPageLink-NavLink"]){position:absolute;inset:0;z-index:2;margin:0}
 .st-key-tarjeta_usuario_link [data-testid="stPageLink"],.st-key-tarjeta_usuario_link a[data-testid="stPageLink-NavLink"]{display:block;width:100%;height:100%;opacity:0;cursor:pointer}
 .st-key-tarjeta_usuario_link .tu-usuario{margin:0;transition:transform var(--tu-normal,.22s) ease,background .2s ease,border-color .2s ease}
-.st-key-tarjeta_usuario_link:hover .tu-usuario{transform:scale(1.02);background:rgba(255,255,255,.1);border-color:rgba(157,187,240,.4)}
-.tu-usuario-ir{margin-left:auto;display:flex;color:rgba(157,187,240,.75);transition:transform .22s ease}
+.st-key-tarjeta_usuario_link:hover .tu-usuario{transform:scale(1.02);background:rgba(255,255,255,.1);border-color:rgba(143,211,244,.4)}
+.tu-usuario-ir{margin-left:auto;display:flex;color:rgba(143,211,244,.75);transition:transform .22s ease}
 .st-key-tarjeta_usuario_link:hover .tu-usuario-ir{transform:translateX(3px);color:#fff}
 
 /* Bloque del usuario (tarjeta, modo claro/oscuro y cerrar sesión): siempre al final del menú lateral */
@@ -728,20 +791,33 @@ box-shadow:var(--tu-sombra)}
 [data-testid="stSidebarUserContent"]>div{flex:1 0 auto;display:flex;flex-direction:column}
 [data-testid="stSidebarUserContent"]>div>[data-testid="stVerticalBlock"]{flex:1 0 auto}
 /* el contenedor con key queda dentro de un stLayoutWrapper: ese envoltorio es el que se ordena y se pega abajo */
-[data-testid="stLayoutWrapper"]:has(>.st-key-bloque_usuario){order:99;margin-top:auto;position:sticky;bottom:0;z-index:5;background:var(--tu-lateral);border-top:1px solid rgba(157,187,240,.16);padding:.8rem 0 .9rem;box-shadow:0 -14px 16px -12px rgba(0,0,0,.5)}
+[data-testid="stLayoutWrapper"]:has(>.st-key-sello_utcj){order:98;margin-top:auto}
+[data-testid="stLayoutWrapper"]:has(>.st-key-bloque_usuario){order:99;margin-top:0;position:sticky;bottom:0;z-index:5;background:var(--tu-lateral);border-top:1px solid rgba(143,211,244,.16);padding:.8rem 0 .9rem;box-shadow:0 -14px 16px -12px rgba(0,0,0,.5)}
+
+/* Logo de la app (st.logo, que con size="large" solo llega a 32 px): más alto para que el toro se distinga */
+[data-testid="stSidebarLogo"]{height:2.9rem!important;max-width:100%!important}
+[data-testid="stHeaderLogo"]{height:2.3rem!important}
 
 /* Pantalla de inicio de sesión */
 .tu-acceso-hero{position:relative;overflow:hidden;border-radius:26px;padding:38px 36px;color:#fff;min-height:520px;
-background:#0B3D91;
-animation:tu-aparecer .6s ease-out backwards;box-shadow:0 30px 60px -30px rgba(11,61,145,.75)}
+background:var(--ut-azul);animation:tu-aparecer .6s ease-out backwards;box-shadow:0 30px 60px -30px rgba(3,60,116,.75)}
+.tu-acceso-hero::before,.tu-acceso-hero::after{content:"";position:absolute;top:-24px;height:134px;transform:skewX(-18deg);pointer-events:none}
+.tu-acceso-hero::before{right:48px;width:32px;background:var(--ut-verde)}
+.tu-acceso-hero::after{right:14px;width:13px;background:var(--ut-cian)}
 .tu-acceso-hero>*{position:relative;z-index:1}
-.tu-acceso-marca{display:flex;align-items:center;gap:14px}
-.tu-acceso-logo{width:56px;height:56px;border-radius:17px;display:flex;align-items:center;justify-content:center;
-background:linear-gradient(135deg,#2F6FD8,#5B9BEF);box-shadow:0 10px 24px -10px rgba(0,0,0,.5);color:#fff}
+.tu-acceso-marca{display:flex;align-items:center;gap:14px;padding-right:72px}
+.tu-acceso-logo{width:68px;height:68px;border-radius:20px;background:var(--ut-verde);box-shadow:0 10px 24px -10px rgba(0,0,0,.5)}
 .tu-acceso-nombre{font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;font-size:1.3rem;color:#fff}
+.tu-acceso-nombre em{font-style:normal;color:var(--ut-verde)}
+/* Mascota: el toro culturista sale del cuadro verde, anclado abajo. Sus tres poses van encimadas y se ve la primera */
+.tu-toro{position:relative;display:block;flex-shrink:0}
+.tu-toro-marco{position:absolute;inset:0;border-radius:inherit;overflow:hidden}
+.tu-pose{position:absolute;left:0;bottom:0;width:100%;height:auto;pointer-events:none;user-select:none}
+.tu-pose+.tu-pose{opacity:0}
 .tu-acceso-lema{font-size:.86rem;color:rgba(255,255,255,.75)}
-.tu-acceso-titulo{margin-top:38px;font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;font-size:2.25rem;line-height:1.12;
-letter-spacing:-.02em;color:#fff}
+.tu-acceso-titulo{margin-top:36px;font-family:"Barlow Condensed","Plus Jakarta Sans",sans-serif;font-style:italic;font-weight:800;font-size:3rem;
+line-height:.96;letter-spacing:.005em;text-transform:uppercase;color:#fff}
+.tu-acceso-titulo em{font-style:inherit;color:var(--ut-verde)}
 .tu-acceso-texto{margin-top:12px;font-size:1.02rem;color:rgba(255,255,255,.85);max-width:30rem}
 .tu-rasgos{display:grid;gap:12px;margin-top:30px}
 .tu-rasgo{display:flex;gap:13px;align-items:flex-start;padding:13px 14px;border-radius:16px;background:rgba(255,255,255,.09);
@@ -751,25 +827,40 @@ border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(6px);transition:tran
 .tu-rasgo b{display:block;color:#fff;font-size:.95rem}
 .tu-rasgo div span{display:block;color:rgba(255,255,255,.78);font-size:.84rem;margin-top:2px}
 .tu-rasgo-icono{width:42px;height:42px;flex-shrink:0;border-radius:13px;display:inline-flex;align-items:center;justify-content:center;align-self:center;
-background:rgba(255,255,255,.16);color:#fff}
+background:rgba(3,213,143,.16);color:var(--ut-verde)}
 .st-key-tarjeta_acceso{padding:1.7rem 1.7rem 1.3rem!important;border-radius:26px!important;box-shadow:0 24px 50px -28px rgba(11,31,68,.35)!important}
-.tu-acceso-bienvenida{font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;font-size:1.6rem;color:var(--tu-tinta);margin:.2rem 0 .1rem}
+.tu-acceso-bienvenida{font-family:"Barlow Condensed","Plus Jakarta Sans",sans-serif;font-style:italic;font-weight:800;font-size:2.15rem;
+line-height:1;text-transform:uppercase;color:var(--tu-tinta);margin:.2rem 0 .35rem}
 .tu-acceso-ayuda{color:var(--tu-gris);font-size:.92rem;margin-bottom:.4rem}
 
+/* Logo de la UTCJ */
+.tu-utcj{display:block;width:auto;max-width:100%;object-fit:contain;flex-shrink:0}
+.tu-hero-utcj{margin-left:auto;align-self:center;filter:drop-shadow(0 2px 8px rgba(0,0,0,.28))}
+.tu-acceso-pie{display:flex;align-items:center;gap:14px;margin-top:30px;padding-top:20px;border-top:1px solid rgba(255,255,255,.2)}
+.tu-acceso-pie span{font-size:.84rem;line-height:1.3;color:rgba(255,255,255,.84);max-width:12rem}
+/* «Todos somos #Territorio Bravo», como cierran los carteles de la UTCJ: la primera parte solo con contorno */
+.tu-lema-ut{margin-top:18px;font-family:"Barlow Condensed",sans-serif;font-style:italic;font-weight:800;font-size:1.6rem;line-height:1;
+letter-spacing:.01em;text-transform:uppercase;color:var(--ut-verde)}
+.tu-lema-ut i{font-style:inherit;color:transparent;-webkit-text-stroke:1.2px var(--ut-verde)}
+.tu-sello{display:flex;align-items:center;gap:12px;margin:1.1rem .2rem .3rem;padding:14px 4px 0;border-top:1px solid rgba(143,211,244,.16)}
+.tu-sello span{font-size:.72rem;line-height:1.3;color:rgba(221,235,250,.72)}
+
 /* Pantallas angostas y movimiento reducido */
-@media (max-width:760px){.tu-hero{padding:20px}.tu-hero-titulo{font-size:1.45rem}.tu-anillo-tarjeta{flex-direction:column;align-items:flex-start}
-.tu-datos{gap:10px}.tu-dato{padding:14px}.tu-dato-valor{font-size:1.45rem}
-.tu-acceso-hero{min-height:auto;padding:28px 24px}.tu-acceso-titulo{font-size:1.7rem;margin-top:26px}
+@media (max-width:760px){.tu-hero-utcj{display:none}.tu-hero{padding:20px 84px 20px 20px}.tu-hero::before{right:30px;width:22px}
+.tu-hero::after{right:8px;width:9px}.tu-hero-titulo{font-size:1.85rem}.tu-anillo-tarjeta{flex-direction:column;align-items:flex-start}
+.tu-datos{gap:10px}.tu-dato{padding:14px}.tu-dato-valor{font-size:1.85rem}
+.tu-acceso-hero{min-height:auto;padding:28px 24px}.tu-acceso-titulo{font-size:2.35rem;margin-top:26px}
 [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]){margin-left:0}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 """
 
 
 CSS_OSCURO = """
-:root{--est-mochila:#3B82F6;--est-papel:#1B3263;--tu-tinta:#E6EEFC;--tu-gris:#9FB1D3;--tu-borde:#1D3566;--tu-suave:#12295A;--tu-pista:#1D3566;
+:root{--est-mochila:#3D9BE0;--est-papel:#123A6E;--tu-tinta:#E8F1FB;--tu-gris:#9FB1D3;--tu-borde:#17406F;--tu-suave:#0F2F5C;--tu-pista:#17406F;
 --tu-sombra:0 1px 2px rgba(0,0,0,.35),0 6px 20px rgba(0,0,0,.28);--tu-sombra-alta:0 2px 6px rgba(0,0,0,.4),0 16px 34px rgba(0,0,0,.4);
---tu-lateral:#060E1E;--tu-texto:#C3D1EA;--tu-sup:#12203F;--tu-burbuja:linear-gradient(135deg,#17315F,#1E3A70)}
-[data-testid="stHeader"]{background:rgba(10,20,38,.72)!important}
+--tu-lateral:#061528;--tu-texto:#C3D1EA;--tu-sup:#0F2745;--tu-burbuja:#0F3763;
+--tu-indigo:#5BA8E8;--tu-violeta:#6FA8E8;--tu-verde-ui:#03D58F;--tu-verde-texto:#03D58F;--tu-verde-suave:rgba(3,213,143,.14)}
+[data-testid="stHeader"]{background:rgba(10,25,46,.72)!important}
 """
 
 
@@ -828,10 +919,11 @@ CSS_ANIMACIONES = (
 .tu-chip{animation:tu-pop .3s var(--tu-e) backwards;transition:background var(--tu-rapido) var(--tu-e),transform var(--tu-rapido) var(--tu-e)}
 .tu-chip:nth-child(1){animation-delay:.15s}.tu-chip:nth-child(2){animation-delay:.2s}.tu-chip:nth-child(3){animation-delay:.25s}
 .tu-chip:hover{background:rgba(255,255,255,.24);transform:scale(1.06)}
+.tu-chip:first-child:hover{background:var(--ut-verde-hover)}
 
 /* Títulos de sección */
 .tit-icono{transition:background var(--tu-normal) var(--tu-e),color var(--tu-normal) var(--tu-e)}
-.tit:hover .tit-icono{background:var(--tu-indigo);color:#fff}
+.tit:hover .tit-icono{background:var(--ut-verde);color:var(--ut-marino)}
 
 /* Tarjetas de datos, anillo, listas e insignias: elevación leve y borde que se acentúa */
 .tu-dato{position:relative;animation:tu-rebote .4s var(--tu-e) backwards;
@@ -858,12 +950,12 @@ transition:transform var(--tu-normal) var(--tu-e),box-shadow var(--tu-normal) va
 
 /* Botones: elevación de 1 px, sombra más marcada al pasar el mouse y «presionado» al hacer clic */
 [data-testid^="stBaseButton-primary"],[data-testid^="stBaseButton-secondary"]{position:relative;overflow:hidden}
-[data-testid^="stBaseButton-primary"]{transition:transform var(--tu-rapido) var(--tu-e),box-shadow var(--tu-normal) var(--tu-e),filter var(--tu-rapido) var(--tu-e)}
-[data-testid^="stBaseButton-primary"]:hover:not(:disabled){transform:translateY(-1px) scale(1.03);filter:brightness(1.06);
-box-shadow:0 10px 22px -10px rgba(11,61,145,.75)}
+[data-testid^="stBaseButton-primary"]{transition:transform var(--tu-rapido) var(--tu-e),box-shadow var(--tu-normal) var(--tu-e),background var(--tu-rapido) var(--tu-e)}
+[data-testid^="stBaseButton-primary"]:hover:not(:disabled){transform:translateY(-1px) scale(1.03);
+box-shadow:0 10px 22px -10px rgba(0,148,120,.8)}
 [data-testid="stMainBlockContainer"] [data-testid^="stBaseButton-secondary"]{transition:transform var(--tu-rapido) var(--tu-e),border-color var(--tu-rapido) var(--tu-e),
 color var(--tu-rapido) var(--tu-e),background var(--tu-rapido) var(--tu-e),box-shadow var(--tu-normal) var(--tu-e)}
-[data-testid="stMainBlockContainer"] [data-testid^="stBaseButton-secondary"]:hover:not(:disabled){transform:translateY(-1px) scale(1.03);box-shadow:0 6px 14px -8px rgba(11,61,145,.4)}
+[data-testid="stMainBlockContainer"] [data-testid^="stBaseButton-secondary"]:hover:not(:disabled){transform:translateY(-1px) scale(1.03);box-shadow:0 6px 14px -8px rgba(0,148,120,.4)}
 [data-testid="stSidebar"] [data-testid^="stBaseButton-secondary"]:hover:not(:disabled){transform:scale(1.03)}
 [data-testid="stSidebar"] [data-testid^="stBaseButton-secondary"]{transition:transform var(--tu-rapido) var(--tu-e),background var(--tu-rapido) var(--tu-e),border-color var(--tu-rapido) var(--tu-e)}
 [data-testid^="stBaseButton-primary"]:active:not(:disabled),[data-testid="stMainBlockContainer"] [data-testid^="stBaseButton-secondary"]:active:not(:disabled),
@@ -871,9 +963,9 @@ color var(--tu-rapido) var(--tu-e),background var(--tu-rapido) var(--tu-e),box-s
 [data-testid^="stBaseButton-primary"]::before,[data-testid^="stBaseButton-secondary"]::before{content:"";position:absolute;left:50%;top:50%;
 width:140%;aspect-ratio:1;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(255,255,255,.35) 0%,rgba(255,255,255,0) 62%);
 transform:translate(-50%,-50%) scale(1.4);opacity:0;transition:transform .4s var(--tu-e),opacity .5s var(--tu-e)}
-[data-testid="stMainBlockContainer"] [data-testid^="stBaseButton-secondary"]::before{background:radial-gradient(circle,rgba(31,99,201,.22) 0%,rgba(31,99,201,0) 62%)}
+[data-testid="stMainBlockContainer"] [data-testid^="stBaseButton-secondary"]::before{background:radial-gradient(circle,rgba(0,148,120,.22) 0%,rgba(0,148,120,0) 62%)}
 [data-testid^="stBaseButton-primary"]:active::before,[data-testid^="stBaseButton-secondary"]:active::before{transform:translate(-50%,-50%) scale(0);opacity:1;transition:0s}
-[data-testid^="stBaseButton"]:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(31,99,201,.35)}
+[data-testid^="stBaseButton"]:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(0,148,120,.4)}
 
 /* Avisos: entrada corta; el error hace una sacudida leve */
 [data-testid="stAlertContainer"]{animation:tu-rebote .3s var(--tu-e) backwards}
@@ -884,7 +976,7 @@ transform:translate(-50%,-50%) scale(1.4);opacity:0;transition:transform .4s var
 [data-testid="stTextInputRootElement"],[data-testid="stTextAreaRootElement"],[data-testid="stNumberInputContainer"],
 [data-testid="stSelectbox"] [role="group"]{transition:box-shadow var(--tu-normal) var(--tu-e),border-color var(--tu-normal) var(--tu-e)}
 [data-testid="stTextInputRootElement"]:focus-within,[data-testid="stTextAreaRootElement"]:focus-within,[data-testid="stNumberInputContainer"]:focus-within,
-[data-testid="stSelectbox"] [role="group"]:focus-within{box-shadow:0 0 0 3px rgba(31,99,201,.22)}
+[data-testid="stSelectbox"] [role="group"]:focus-within{box-shadow:0 0 0 3px rgba(0,148,120,.22)}
 [data-testid="stTab"]{transition:color var(--tu-rapido) var(--tu-e),transform var(--tu-normal) var(--tu-e)}
 [data-testid="stTab"]:hover{transform:scale(1.05)}
 
@@ -892,11 +984,11 @@ transform:translate(-50%,-50%) scale(1.4);opacity:0;transition:transform .4s var
 [data-testid="stSidebarNavLink"]{position:relative;animation:tu-izq .3s var(--tu-e) backwards;transition:background var(--tu-rapido) var(--tu-e),transform var(--tu-normal) var(--tu-e)}
 [data-testid="stSidebarNavLink"]:hover{transform:scale(1.03);transform-origin:left center}
 [data-testid="stSidebarNavLink"]::before{content:"";position:absolute;left:-2px;top:22%;bottom:22%;width:3px;border-radius:3px;
-background:linear-gradient(#5B9BEF,#0EA5E9);transform:scaleY(0);transition:transform var(--tu-normal) var(--tu-e)}
+background:var(--ut-verde);transform:scaleY(0);transition:transform var(--tu-normal) var(--tu-e)}
 [data-testid="stSidebarNavLink"][aria-current="page"]::before{transform:scaleY(1)}
 [data-testid="stSidebarUserContent"] [data-testid="stElementContainer"]{animation:tu-izq .3s var(--tu-e) backwards}
 .tu-usuario{transition:background var(--tu-normal) var(--tu-e),border-color var(--tu-normal) var(--tu-e),transform var(--tu-normal) var(--tu-e)}
-.tu-usuario:hover{transform:scale(1.02);background:rgba(255,255,255,.1);border-color:rgba(157,187,240,.4)}
+.tu-usuario:hover{transform:scale(1.02);background:rgba(255,255,255,.1);border-color:rgba(143,211,244,.4)}
 .tu-avatar{animation:none}
 
 /* Chat: el tutor entra por la izquierda y el alumno por la derecha, con un desplazamiento mínimo */
@@ -905,7 +997,7 @@ background:linear-gradient(#5B9BEF,#0EA5E9);transform:scaleY(0);transition:trans
 [data-testid="stChatMessageAvatarAssistant"],[data-testid="stChatMessageAvatarUser"]{animation:tu-pop .3s var(--tu-e) .1s backwards}
 [data-testid="stSpinner"]{animation:tu-respirar 1.4s ease-in-out infinite}
 [data-testid="stChatInput"]{transition:box-shadow var(--tu-normal) var(--tu-e)}
-[data-testid="stChatInput"]:focus-within{box-shadow:0 0 0 3px rgba(31,99,201,.22),var(--tu-sombra)}
+[data-testid="stChatInput"]:focus-within{box-shadow:0 0 0 3px rgba(0,148,120,.22),var(--tu-sombra)}
 
 /* Píldoras de modo y opciones del examen */
 [class*="st-key-modo_"] [data-testid="stRadioOption"]{transition:background var(--tu-normal) var(--tu-e),box-shadow var(--tu-normal) var(--tu-e),transform var(--tu-rapido) var(--tu-e)}
@@ -959,11 +1051,21 @@ background var(--tu-rapido) var(--tu-e),transform var(--tu-rapido) var(--tu-e)}
 .tu-acceso-hero{animation:tu-subir .5s var(--tu-e) backwards}
 .tu-acceso-logo,.tu-acceso-titulo,.tu-acceso-texto{animation:tu-subir .45s var(--tu-e) backwards}
 .tu-acceso-titulo{animation-delay:.08s}.tu-acceso-texto{animation-delay:.14s}
+/* El toro: al pasar el mouse enseña sus otras dos poses (un brazo, manos a la cintura) y vuelve al doble bíceps.
+   Corre una vez por cada vez que entra el mouse; no se repite solo */
+.tu-toro{transition:transform var(--tu-normal) var(--tu-e)}
+.tu-toro:hover{transform:translateY(-2px) scale(1.04)}
+.tu-toro:hover .tu-pose{animation:tu-pose-1 1.5s linear}
+.tu-toro:hover .tu-pose:nth-child(2){animation-name:tu-pose-2}
+.tu-toro:hover .tu-pose:nth-child(3){animation-name:tu-pose-3}
+@keyframes tu-pose-1{0%,79.9%{opacity:0}80%,100%{opacity:1}}
+@keyframes tu-pose-2{0%,39.9%{opacity:1}40%,100%{opacity:0}}
+@keyframes tu-pose-3{0%,39.9%{opacity:0}40%,79.9%{opacity:1}80%,100%{opacity:0}}
 .tu-rasgo{animation:tu-subir .4s var(--tu-e) .2s backwards;transition:background var(--tu-normal) var(--tu-e),border-color var(--tu-normal) var(--tu-e)}
 .tu-rasgo:nth-child(2){animation-delay:.27s}.tu-rasgo:nth-child(3){animation-delay:.34s}
 .tu-rasgo:hover{transform:none;background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3)}
 .tu-rasgo-icono{transition:background var(--tu-normal) var(--tu-e)}
-.tu-rasgo:hover .tu-rasgo-icono{background:rgba(255,255,255,.26)}
+.tu-rasgo:hover .tu-rasgo-icono{background:rgba(3,213,143,.3)}
 .st-key-tarjeta_acceso{animation:tu-rebote .5s var(--tu-e) .1s backwards}
 """.replace("%B", _BLOQUE)
     # cascada: cada elemento de la pantalla entra apenas después que el anterior (máximo 0,28 s de retraso)
@@ -979,9 +1081,14 @@ def es_oscuro() -> bool:
         return False
 
 
+# Letra condensada en cursiva de los carteles de la UTCJ (títulos, cifras y lema). Sin internet se usa Plus Jakarta Sans.
+_FUENTE_CARTELES = ("@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,700;1,800"
+                    "&display=swap');")
+
+
 def aplicar_estilo() -> None:
     """Inserta la hoja de estilos de la app (se llama una vez por ejecución desde app.py)."""
-    st.html(f"<style>{CSS}{CSS_OSCURO if es_oscuro() else ''}{CSS_ANIMACIONES if ANIMACIONES else ''}"
+    st.html(f"<style>{_FUENTE_CARTELES}{CSS}{CSS_OSCURO if es_oscuro() else ''}{CSS_ANIMACIONES if ANIMACIONES else ''}"
             f"{CSS_ESTUDIANTE}</style>")
 
 
@@ -1035,7 +1142,7 @@ def confeti(piezas: int = 80) -> None:
     """Estallido de confeti hecho solo con CSS; se dibuja en la ejecución en que se llama y dura unos 2 segundos."""
     if not ANIMACIONES:
         return
-    colores = ("#0B3D91", "#1F63C9", "#5B9BEF", "#0EA5E9", "#F59E0B", "#FBBF24", "#22C55E", "#F43F5E", "#FFFFFF")
+    colores = ("#033C74", "#3069B2", "#3DC7FC", "#05B58A", "#03D58F", "#F59E0B", "#FBBF24", "#CB1316", "#FFFFFF")
     azar = random.Random()
     trozos = []
     for _ in range(piezas):

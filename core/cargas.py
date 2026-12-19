@@ -10,7 +10,7 @@ Con «reducir movimiento» cada una queda en una pose fija completa.
 import bisect
 import math
 
-AZUL, VERDE, AMBAR, ROSA, CIELO = "var(--est-mochila)", "#10B981", "#F59E0B", "#F472B6", "#38BDF8"
+AZUL, VERDE, AMBAR, ROSA, CIELO = "var(--est-mochila)", "#05B58A", "#F59E0B", "#3BCAA9", "#3DC7FC"
 ESTRELLA = "M0 -5C.8 -1.6 1.6 -.8 5 0C1.6 .8 .8 1.6 0 5C-.8 1.6 -1.6 .8 -5 0C-1.6 -.8 -.8 -1.6 0 -5Z"
 
 
@@ -63,13 +63,13 @@ def _lapiz() -> str:
     return envolver(
         '<rect class="c-papel" x="34" y="22" width="152" height="92" rx="8"/>'
         '<path class="c-regla" d="M46 46H174M46 62H174M46 78H174"/>'
-        '<path class="c-regla" d="M60 22V114" style="stroke:#F472B6"/>'
+        '<path class="c-regla" d="M60 22V114" style="stroke:#3BCAA9"/>'
         f'<path class="c-trazo" pathLength="100" d="{trazo}"/>'
         f'<g class="c-lapiz" transform="translate({x:.1f} {y:.1f})"><g transform="rotate(35)">'
         '<path d="M0 0L-3.6 -9H3.6Z" fill="#F5D0A0"/><path d="M-1.1 -3.3H1.1" stroke="var(--tu-tinta)"/>'
         '<rect x="-3.6" y="-34" width="7.2" height="25" fill="#F59E0B"/>'
         '<rect x="-3.6" y="-38" width="7.2" height="4" fill="#CBD5E1"/>'
-        '<path d="M-3.6 -38V-41Q0 -45 3.6 -41V-38Z" fill="#F472B6"/></g></g>', "Un lápiz escribe sobre una hoja")
+        '<path d="M-3.6 -38V-41Q0 -45 3.6 -41V-38Z" fill="#3BCAA9"/></g></g>', "Un lápiz escribe sobre una hoja")
 
 
 def _css_lapiz() -> str:

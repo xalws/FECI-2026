@@ -97,7 +97,7 @@ def exportar_excel(hojas: dict[str, pd.DataFrame]) -> bytes:
             ws = libro.sheets[hoja]
             for celda in ws[1]:
                 celda.font = Font(bold=True, color="FFFFFF")
-                celda.fill = PatternFill("solid", fgColor="0B3D91")
+                celda.fill = PatternFill("solid", fgColor="033C74")
                 celda.alignment = Alignment(vertical="center")
             ws.freeze_panes = "A2"
             if ws.max_row >= 1 and ws.max_column >= 1:

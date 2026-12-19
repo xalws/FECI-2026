@@ -8,15 +8,16 @@ from core.auth import iniciar_db
 from core.estilo import aplicar_estilo, mostrar_carga, transicion
 from core.hoy import menu_pendientes
 
-st.set_page_config(page_title="PRACTIC_APP", page_icon="🎓", layout="wide")
+ASSETS = Path(__file__).parent / "assets"
+
+# El ícono de la pestaña es la cabeza del toro de TutorBravo en su cuadro verde
+st.set_page_config(page_title="TutorBravo", page_icon=str(ASSETS / "favicon.png"), layout="wide")
 precarga.iniciar()  # importa en segundo plano lo pesado mientras se muestra el inicio de sesión (ver core/precarga.py)
 iniciar_db()
 tema.restaurar_sesion()  # tras cambiar de modo claro/oscuro la página se recarga: vuelve a su sesión
 sesion.restaurar()       # «Recordarme»: si el navegador trae un código vigente, se recupera la sesión
 sesion.aplicar_cookie_pendiente()  # escribe o borra la cookie si el inicio o el cierre de sesión lo dejó pendiente
 aplicar_estilo()
-
-ASSETS = Path(__file__).parent / "assets"
 
 # (ruta, título, ícono, url)
 CHAT = ("vistas/chat_alumno.py", "Estudio", ":material/school:", "chat")
