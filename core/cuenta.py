@@ -63,14 +63,14 @@ def cambiar_password(usuario_id: int, actual: str, nueva: str, confirmacion: str
 
 
 def restablecer_password(admin_id: int, usuario_id: int, nueva: str) -> tuple[bool, str]:
-    # Un administrador fija una contraseña nueva a otro usuario (por ejemplo, si la olvidó).
+    # Administrativo o soporte fijan una contraseña nueva a otro usuario (por ejemplo, si la olvidó).
     error = validar_password(nueva)
     if error:
         return False, error
     with get_session() as s:
         admin = s.get(Usuario, admin_id)
-        if admin is None or admin.rol != "admin" or not admin.activo:
-            return False, "Solo un administrador puede restablecer contraseñas."
+        if admin is None or admin.rol not in ("admin", "soporte") or not admin.activo:
+            return False, "Solo soporte o administrativo pueden restablecer contraseñas."
         u = s.get(Usuario, usuario_id)
         if u is None:
             return False, "El usuario no existe."
@@ -82,7 +82,7 @@ def restablecer_password(admin_id: int, usuario_id: int, nueva: str) -> tuple[bo
 
 def restablecer_por_correo(email: str, nueva: str) -> tuple[bool, str]:
     # Para usar desde la terminal (scripts/restablecer_password.py): quien tiene acceso a la base de datos puede
-    # restablecer cualquier cuenta, también la del administrador si la olvidó.
+    # restablecer cualquier cuenta, también la de administrativo o soporte si la olvidan.
     error = validar_password(nueva)
     if error:
         return False, error

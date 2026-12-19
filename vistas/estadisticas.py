@@ -26,7 +26,7 @@ else:
 encabezado("Estadísticas de uso", "Cómo usan tus alumnos el tutor: preguntas, aciertos, avance y tiempo de estudio.",
            "chart", chips=[("layers", alcance)])
 if materias_ids is not None and not materias_ids:
-    st.info("El administrador todavía no te ha asignado materias.", icon=":material/info:")
+    st.info("El área administrativa todavía no te ha asignado materias.", icon=":material/info:")
     st.stop()
 
 msgs, resp = stats.cargar(materias_ids)

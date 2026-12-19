@@ -32,13 +32,15 @@ CUENTA = ("vistas/cuenta.py", "Mi cuenta", ":material/manage_accounts:", "cuenta
 RETICULA = ("vistas/reticula.py", "Retícula", ":material/account_tree:", "reticula")
 MATERIAL = ("vistas/panel_maestro.py", "Material de la IA", ":material/upload_file:", "material")
 ESTADISTICAS = ("vistas/estadisticas.py", "Estadísticas", ":material/monitoring:", "estadisticas")
-ADMIN = ("vistas/admin.py", "Administración", ":material/admin_panel_settings:", "admin")
+ADMIN = ("vistas/admin.py", "Panel administrativo", ":material/admin_panel_settings:", "admin")
+SOPORTE = ("vistas/soporte.py", "Panel de soporte", ":material/support_agent:", "soporte")
 
 # rol -> secciones del menú
 PAGINAS_POR_ROL = {
     "alumno": {"Aprender": [CHAT, REPASO, PROGRESO, MI_PERFIL, MIS_CLASES, HISTORIAL], "Cuenta": [CUENTA]},
     "maestro": {"Docencia": [CLASES, TAREAS, RETICULA, MATERIAL, ESTADISTICAS], "Cuenta": [CUENTA]},
-    "admin": {"Administración": [ADMIN], "Docencia": [CLASES, TAREAS, RETICULA, MATERIAL, ESTADISTICAS], "Cuenta": [CUENTA]},
+    "soporte": {"Soporte": [SOPORTE], "Cuenta": [CUENTA]},
+    "admin": {"Administrativo": [ADMIN], "Docencia": [CLASES, TAREAS, RETICULA, MATERIAL, ESTADISTICAS], "Cuenta": [CUENTA]},
 }
 
 user = st.session_state.get("user")

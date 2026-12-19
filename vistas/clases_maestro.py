@@ -40,7 +40,7 @@ def listo(resultado) -> None:
 # ---------------------------------------------------------------------------------------------------------------
 materias = clases.materias_para_crear(user["id"])
 if not materias:
-    st.info("Todavía no tienes materias asignadas. Pídele al administrador que te asigne una para crear tus clases.",
+    st.info("Todavía no tienes materias asignadas. Pídele al área administrativa que te asigne una para crear tus clases.",
             icon=":material/info:")
     st.stop()
 

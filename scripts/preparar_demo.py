@@ -1,4 +1,4 @@
-"""Prepara (o borra) una demostración lista para presentar: maestro, administrador, cuatro alumnos y una clase de Metrología
+"""Prepara (o borra) una demostración lista para presentar: tres maestros, administrativo, soporte, cuatro alumnos y una clase de Metrología
 con dos semanas de actividad, tareas y avisos, para que el boletín, las estadísticas y el repaso tengan qué mostrar.
 
 Uso, desde la carpeta del proyecto y con el entorno virtual activo:
@@ -32,7 +32,10 @@ ahora = datetime.now(timezone.utc)
 
 CUENTAS = {
     "maestro": ("Laura Mendoza (maestra)", f"maestro{DOMINIO}", "maestro"),
-    "admin": ("Administración FECI", f"admin{DOMINIO}", "admin"),
+    "admin": ("Administrativo FECI", f"admin{DOMINIO}", "admin"),
+    "soporte": ("Soporte FECI", f"soporte{DOMINIO}", "soporte"),
+    "ricardo": ("Ricardo Salas (maestro)", f"ricardo{DOMINIO}", "maestro"),
+    "mariana": ("Mariana López (maestra)", f"mariana{DOMINIO}", "maestro"),
     "ana": ("Ana Ramírez", f"ana{DOMINIO}", "alumno"),
     "luis": ("Luis Hernández", f"luis{DOMINIO}", "alumno"),
     "sofia": ("Sofía Torres", f"sofia{DOMINIO}", "alumno"),
@@ -142,6 +145,21 @@ def crear() -> None:
         s.flush()
         for clave in ("ana", "luis", "sofia", "diego"):
             s.add(Inscripcion(clase_id=clase.id, alumno_id=ids[clave], estado="activo"))
+        # otros dos maestros con sus grupos, para que el panel administrativo tenga a quién mostrar
+        otros = [("ricardo", "Circuitos Eléctricos", "Circuitos Eléctricos · Grupo A", "FECI2A", ("luis", "diego"), ("ana",)),
+                 ("ricardo", "Circuitos Eléctricos", "Circuitos Eléctricos · Grupo B", "FECI2B", ("sofia",), ()),
+                 ("mariana", "Metrología", "Metrología · Grupo Vespertino", "FECI3A", ("ana", "sofia", "diego"), ("luis",))]
+        for clave, nombre_materia, nombre_clase, codigo, activos, pendientes in otros:
+            m = materia.get(nombre_materia, mat)
+            if not s.scalar(select(Asignacion.id).where(Asignacion.maestro_id == ids[clave], Asignacion.materia_id == m.id)):
+                s.add(Asignacion(maestro_id=ids[clave], materia_id=m.id))
+            otra = Clase(nombre=nombre_clase, materia_id=m.id, maestro_id=ids[clave], codigo=codigo)
+            s.add(otra)
+            s.flush()
+            for a in activos:
+                s.add(Inscripcion(clase_id=otra.id, alumno_id=ids[a], estado="activo"))
+            for a in pendientes:
+                s.add(Inscripcion(clase_id=otra.id, alumno_id=ids[a], estado="pendiente"))
 
         for clave, perfil in PERFILES.items():
             uid = ids[clave]

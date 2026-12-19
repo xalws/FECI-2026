@@ -32,7 +32,7 @@ if materia_id is None:
     st.info("Elige la materia en el menú de la izquierda.")
     st.stop()
 if permitidas is not None and materia_id not in permitidas:
-    st.warning("Esta materia no está asignada a ti, así que no puedes subirle material. Pídele al administrador que "
+    st.warning("Esta materia no está asignada a ti, así que no puedes subirle material. Pídele al área administrativa que "
                "te la asigne (o elige otra en el menú de la izquierda)."
                + ("" if permitidas else " Todavía no tienes ninguna materia asignada."), icon=":material/lock:")
     st.stop()

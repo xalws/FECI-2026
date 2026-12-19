@@ -102,6 +102,29 @@ def clases_del_maestro(usuario_id: int) -> list[dict]:
                 for c, materia, maestro in filas]
 
 
+@solo_lectura
+def profesores_con_clases() -> list[dict]:
+    """Para el área administrativa: cada maestro con sus materias asignadas y sus clases (alumnos y solicitudes)."""
+    with get_session() as s:
+        maestros = s.scalars(select(Usuario).where(Usuario.rol == "maestro").order_by(Usuario.nombre)).all()
+        materias = {}
+        for maestro_id, nombre in s.execute(select(Asignacion.maestro_id, Materia.nombre)
+                                            .join(Materia, Materia.id == Asignacion.materia_id).order_by(Materia.nombre)):
+            materias.setdefault(maestro_id, []).append(nombre)
+        conteos = {}
+        for clase_id, estado, n in s.execute(select(Inscripcion.clase_id, Inscripcion.estado, func.count())
+                                             .group_by(Inscripcion.clase_id, Inscripcion.estado)):
+            conteos.setdefault(clase_id, {})[estado] = n
+        clases = {}
+        for c, materia in s.execute(select(Clase, Materia.nombre).join(Materia, Materia.id == Clase.materia_id)
+                                    .order_by(Clase.activa.desc(), Clase.nombre)):
+            clases.setdefault(c.maestro_id, []).append({
+                "id": c.id, "nombre": c.nombre, "materia": materia, "codigo": c.codigo, "activa": c.activa,
+                "alumnos": conteos.get(c.id, {}).get(ACTIVO, 0), "pendientes": conteos.get(c.id, {}).get(PENDIENTE, 0)})
+        return [{"id": m.id, "nombre": m.nombre, "email": m.email, "activo": m.activo,
+                 "materias": materias.get(m.id, []), "clases": clases.get(m.id, [])} for m in maestros]
+
+
 def actualizar(usuario_id: int, clase_id: int, nombre: str | None = None, activa: bool | None = None,
                aprobacion: bool | None = None) -> tuple[bool, str]:
     with get_session() as s:

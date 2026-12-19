@@ -6,6 +6,10 @@ from core.db import get_session, init_db
 from core.passwords import hash_password, verificar_password
 from models.schema import Cuatrimestre, Usuario
 
+# Rol guardado en la base -> nombre que ve la gente. «admin» se muestra como Administrativo; «soporte» arregla
+# fallos de la app y recupera cuentas (restablece contraseñas, reactiva cuentas y cierra sesiones).
+NOMBRES_ROL = {"alumno": "Alumno", "maestro": "Maestro", "admin": "Administrativo", "soporte": "Soporte"}
+
 
 @st.cache_resource
 def iniciar_db() -> bool:
@@ -56,7 +60,7 @@ def crear_usuario(nombre: str, email: str, password: str, rol: str,
     error = cuenta.validar_password(password, email)
     if error:
         return False, error
-    if rol not in ("alumno", "maestro", "admin"):
+    if rol not in NOMBRES_ROL:
         return False, "Rol inválido."
     with get_session() as s:
         if s.scalar(select(Usuario.id).where(Usuario.email == email)):

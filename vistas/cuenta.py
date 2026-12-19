@@ -1,15 +1,15 @@
-"""Mi cuenta: cambiar la propia contraseña y, para el administrador, restablecer la de otros usuarios."""
+"""Mi cuenta: cambiar la propia contraseña y, para administrativo y soporte, restablecer la de otros usuarios."""
 import streamlit as st
 from sqlalchemy import select
 
 from core import cuenta, voz
-from core.auth import require_login
+from core.auth import NOMBRES_ROL, require_login
 from core.db import get_session
 from core.estilo import encabezado, lista, titulo
 from models.schema import Usuario
 
 user = require_login()
-ROLES = {"alumno": "Alumno", "maestro": "Maestro", "admin": "Administrador"}
+ROLES = NOMBRES_ROL
 
 encabezado("Mi cuenta", "Tus datos de acceso y la seguridad de tu cuenta.", "user",
            chips=[("user", user["nombre"]), ("mail", user["email"]), ("shield", ROLES.get(user["rol"], user["rol"]))])
@@ -39,14 +39,14 @@ with col_propia:
             voz.ajustes()
 
 with col_lado:
-    if user["rol"] != "admin":
+    if user["rol"] not in ("admin", "soporte"):
         titulo("shield", "Consejos de seguridad", nivel=4)
         lista([{"icono": "lock", "titulo": "Usa una contraseña única", "tono": "indigo",
                 "texto": f"{cuenta.REGLA} Mejor si además lleva símbolos y no es una palabra común."},
                {"icono": "users", "titulo": "No la compartas", "tono": "violeta",
                 "texto": "Nadie necesita conocerla para ayudarte con la app."},
                {"icono": "help", "titulo": "¿La olvidaste?", "tono": "ambar",
-                "texto": "Pídele al administrador que la restablezca y cámbiala aquí en cuanto entres."}])
+                "texto": "Pídele a soporte que la restablezca y cámbiala aquí en cuanto entres."}])
     else:
         with st.container(border=True):
             titulo("key", "Restablecer la contraseña de otro usuario", nivel=4)

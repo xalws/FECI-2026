@@ -4,22 +4,22 @@ import pandas as pd
 import streamlit as st
 from sqlalchemy import func, select
 
-from core import errores, perfil, respaldo
-from core.auth import crear_usuario, require_login
+from core import clases, perfil, respaldo
+from core.auth import NOMBRES_ROL, crear_usuario, require_login
 from core.cuenta import REGLA as REGLA_PASSWORD
 from core.db import get_session
-from core.estilo import datos, encabezado, titulo
+from core.estilo import datos, encabezado, insignia, titulo
 from core.ui import NIVELES, selector_cascada
 from models.schema import Asignacion, Carrera, Cuatrimestre, Materia, Universidad, Usuario
 
 user = require_login(["admin"])
 
-ROLES = {"admin": "Admin", "maestro": "Maestro", "alumno": "Alumno"}
+ROLES = NOMBRES_ROL
 
 # Los íconos, títulos y estilos vienen de core/estilo.py (compartidos por todas las pantallas)
 
 # Encabezado
-encabezado("Panel de administración", "Catálogo académico, cuentas de usuario y materias de cada maestro.",
+encabezado("Panel administrativo", "Profesores y sus clases, catálogo académico, cuentas de usuario y materias de cada maestro.",
            "shield", chips=[("user", f"Sesión de {user['nombre']}")])
 
 # Resumen (métricas)
@@ -39,13 +39,44 @@ datos([{"icono": "users", "etiqueta": "Usuarios", "valor": total_usuarios, "deta
         "tono": "verde"}])
 
 st.write("")
-recientes_errores = errores.recientes(dias=7)
-tab_cat, tab_usr, tab_asig, tab_err = st.tabs([
+tab_prof, tab_cat, tab_usr, tab_asig = st.tabs([
+    ":material/school: Profesores",
     ":material/menu_book: Catálogo",
     ":material/group: Usuarios",
     ":material/link: Asignar maestros",
-    f":material/bug_report: Errores ({len(recientes_errores)})" if len(recientes_errores) else ":material/bug_report: Errores",
 ])
+
+# Profesores: quién da qué clases
+with tab_prof:
+    titulo("users", "Profesores y sus clases")
+    st.caption("Cada maestro con sus materias asignadas y los grupos que ha creado, con sus alumnos y solicitudes.")
+    profesores = clases.profesores_con_clases()
+    filtro_p = st.text_input("Buscar profesor", placeholder="Nombre, correo, materia o clase",
+                             key="buscar_profesor", icon=":material/search:").strip().lower()
+    if filtro_p:
+        profesores = [p for p in profesores
+                      if filtro_p in " ".join([p["nombre"], p["email"], *p["materias"], *(c["nombre"] for c in p["clases"])]).lower()]
+    con_clases = sum(1 for p in profesores if p["clases"])
+    st.caption(f"{len(profesores)} profesor(es) · {con_clases} con clases · "
+               f"{sum(len(p['clases']) for p in profesores)} clase(s) en total")
+    if not profesores:
+        st.info("Ningún profesor coincide con la búsqueda.", icon=":material/info:")
+    for p in profesores:
+        alumnos = sum(c["alumnos"] for c in p["clases"])
+        with st.container(border=True):
+            c1, c2 = st.columns([3, 2])
+            c1.markdown(f"**{p['nombre']}**  \n:gray[{p['email']}]" + ("" if p["activo"] else "  \n:red[Cuenta inactiva]"))
+            c2.markdown(insignia(f"{len(p['clases'])} clase(s)", "verde", "users") + " "
+                        + insignia(f"{alumnos} alumno(s)", "cielo", "cap"), unsafe_allow_html=True)
+            st.caption("Materias: " + (", ".join(p["materias"]) if p["materias"] else "sin materias asignadas"))
+            if p["clases"]:
+                st.dataframe(pd.DataFrame([{"clase": c["nombre"], "materia": c["materia"], "código": c["codigo"],
+                                            "alumnos": c["alumnos"], "solicitudes": c["pendientes"], "activa": c["activa"]}
+                                           for c in p["clases"]]),
+                             hide_index=True, column_config={
+                                 "activa": st.column_config.CheckboxColumn("activa", width="small")})
+            else:
+                st.caption("Todavía no ha creado clases.")
 
 # Catálogo
 with tab_cat:
@@ -115,7 +146,7 @@ with tab_usr:
             email = c2.text_input("Correo")
             c3, c4 = st.columns(2)
             password = c3.text_input("Contraseña inicial", type="password", help=REGLA_PASSWORD)
-            rol = c4.selectbox("Rol", ["maestro", "alumno", "admin"], format_func=ROLES.get)
+            rol = c4.selectbox("Rol", ["maestro", "alumno", "admin", "soporte"], format_func=ROLES.get)
             if st.form_submit_button("Crear usuario", type="primary", icon=":material/person_add:"):
                 ok, msg = crear_usuario(nombre, email, password, rol)
                 (st.success if ok else st.error)(msg)
@@ -253,26 +284,3 @@ with st.container(border=True):
         st.download_button("Descargar respaldo (.zip)", contenido, type="primary", icon=":material/download:",
                            file_name=f"respaldo_{datetime.now():%Y-%m-%d_%H%M}.zip", mime="application/zip",
                            key="respaldo_descargar")
-
-# Errores de la app
-with tab_err:
-    titulo("shield", "Errores de los últimos 7 días")
-    if recientes_errores.empty:
-        st.success("No hay errores registrados esta semana.", icon=":material/check_circle:")
-    else:
-        st.caption("Se guardan los fallos del tutor, del material, de la retícula y de cualquier página, sin contraseñas ni claves. "
-                   "Los que más se repiten van primero.")
-        st.dataframe(errores.por_tipo(7), hide_index=True, column_config={
-            "último": st.column_config.DatetimeColumn("último", format="DD/MM/YYYY HH:mm")})
-        origenes = ["Todos"] + sorted(recientes_errores["origen"].unique())
-        origen = st.selectbox("Ver el detalle de", origenes, key="errores_origen")
-        detalle = recientes_errores if origen == "Todos" else recientes_errores[recientes_errores["origen"] == origen]
-        st.dataframe(detalle.drop(columns=["detalle"]), hide_index=True, column_config={
-            "fecha": st.column_config.DatetimeColumn("fecha", format="DD/MM/YYYY HH:mm")})
-        por_id = detalle.set_index("id")
-        elegido = st.selectbox("Seguimiento técnico del fallo", list(por_id.index), key="errores_id",
-                               format_func=lambda i: f"#{i} · {por_id.loc[i, 'tipo']}")
-        if elegido is not None:
-            st.code(por_id.loc[elegido, "detalle"] or "(sin detalle)", language=None)
-        if st.button("Borrar los registros con más de 30 días", icon=":material/delete:", key="errores_purgar"):
-            st.toast(f"Se borraron {errores.borrar_anteriores(30)} registros.")

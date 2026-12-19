@@ -38,7 +38,7 @@ with col_acceso:
                     else:
                         carga.empty()
                         st.error(motivo, icon=":material/error:")
-            st.caption(":material/help: ¿Olvidaste tu contraseña? Pídele al administrador que la restablezca; "
+            st.caption(":material/help: ¿Olvidaste tu contraseña? Pídele a soporte que la restablezca; "
                        "después puedes cambiarla en «Mi cuenta».")
 
         with tab_registro:
@@ -50,7 +50,7 @@ with col_acceso:
             if st.button("Crear cuenta", type="primary", icon=":material/person_add:", width="stretch"):
                 if sel_reg.get("cuatrimestre") is None:
                     st.error("Elige tu universidad, carrera y cuatrimestre/semestre. "
-                             "Si no aparecen, pide al administrador que los agregue.")
+                             "Si no aparecen, pide al área administrativa que los agregue.")
                 else:
                     ok, msg = crear_usuario(nombre, email_r, pass_r, "alumno", sel_reg["cuatrimestre"])
                     (st.success if ok else st.error)(msg + (" Ya puedes iniciar sesión." if ok else ""))

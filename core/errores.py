@@ -1,4 +1,4 @@
-"""Registro de fallos de la app: se guardan en la base para que el administrador los vea en «Administración».
+"""Registro de fallos de la app: se guardan en la base para que soporte los vea en su panel.
 
 Registrar nunca debe romper nada: cualquier problema al guardar se ignora (queda en la consola). Los textos se limpian
 antes de guardarse: contraseñas dentro de direcciones de base de datos y claves de API se tapan.

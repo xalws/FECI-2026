@@ -100,7 +100,7 @@ class TestRestablecer(BaseCuentas):
         for quien in ("alumno@c.local", "maestro@c.local", "baja@c.local"):
             ok, msg = cuenta.restablecer_password(self.ids[quien], self.ids["alumno@c.local"], "temporal9")
             self.assertFalse(ok)
-            self.assertIn("administrador", msg)
+            self.assertIn("soporte", msg)
         self.assertFalse(cuenta.restablecer_password(99999, self.ids["alumno@c.local"], "temporal9")[0])
         self.assertEqual(hash_de("alumno@c.local"), antes)
 

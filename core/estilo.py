@@ -398,7 +398,7 @@ def iniciales(nombre: str) -> str:
 
 def tarjeta_usuario(user: dict) -> None:
     """Tarjeta del usuario en el menú lateral: iniciales, nombre y rol."""
-    roles = {"alumno": "Alumno", "maestro": "Maestro", "admin": "Administrador"}
+    roles = {"alumno": "Alumno", "maestro": "Maestro", "admin": "Administrativo", "soporte": "Soporte"}
     rol = user.get("rol", "")
     st.markdown(
         f'<div class="tu-usuario"><div class="tu-avatar">{_e(iniciales(user.get("nombre", "")))}</div>'
@@ -663,7 +663,7 @@ background:var(--ut-verde);color:var(--ut-marino);font-weight:800;font-size:.95r
 .tu-usuario-nombre{color:#fff;font-weight:700;font-size:.95rem;line-height:1.25}
 .tu-rol{display:inline-block;margin-top:3px;padding:1px 9px;border-radius:999px;font-size:.66rem;font-weight:800;text-transform:uppercase;letter-spacing:.07em}
 .tu-rol-alumno{background:rgba(10,143,196,.2);color:#7DD3FC}.tu-rol-maestro{background:rgba(5,181,138,.2);color:#7AF0C8}
-.tu-rol-admin{background:rgba(245,158,11,.2);color:#FCD34D}
+.tu-rol-admin{background:rgba(245,158,11,.2);color:#FCD34D}.tu-rol-soporte{background:rgba(61,199,252,.2);color:#9BE3FF}
 
 /* Pantalla de carga: ola de izquierda a derecha (ícono y letras), ondas alrededor del ícono y barra de avance */
 .tu-carga{position:fixed;inset:0;z-index:1000002;display:flex;align-items:center;justify-content:center;background:#033C74;color:#fff;
