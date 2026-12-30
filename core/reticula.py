@@ -7,6 +7,7 @@ from PyPDF2 import PdfReader
 from sqlalchemy import select
 
 from core import llm
+from core.cache import memo
 from core.db import get_session
 from models.schema import Asignacion, Carrera, Cuatrimestre, Materia, Tema, Unidad, Universidad
 
@@ -132,6 +133,7 @@ def crear_desde_reticula(datos: dict, universidad: str, carrera: str, cuatrimest
     return resumen
 
 
+@memo(tablas=("temas", "unidades"))
 def temas_de_materia(materia_id: int) -> list[dict]:
     # Temas de la materia en orden, con el texto que los describe (nombre + objetivos).
     with get_session() as s:

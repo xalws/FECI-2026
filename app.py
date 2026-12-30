@@ -46,6 +46,10 @@ PAGINAS_POR_ROL = {
 user = st.session_state.get("user")
 secciones = PAGINAS_POR_ROL.get(user["rol"]) if user else None
 
+if not secciones:
+    st.html("<style>[data-testid='stSidebar'], [data-testid='stSidebarCollapsedControl'], "
+            "[data-testid='stSidebarCollapseButton']{display:none!important}</style>")
+
 if secciones:
     st.logo(str(ASSETS / "logo.svg"), icon_image=str(ASSETS / "icono.svg"), size="large")
     # Pendientes que se avisan en el menú: «Mis clases (2)» son tareas por hacer; «Repaso (3)», tarjetas que toca ver

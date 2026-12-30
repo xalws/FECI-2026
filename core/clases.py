@@ -78,7 +78,7 @@ def crear_clase(usuario_id: int, materia_id: int, nombre: str, aprobacion: bool 
         return True, f"Clase creada. Comparte el código {c.codigo} con tus alumnos.", c.id
 
 
-@solo_lectura
+@memo(ttl=30, tablas=("clases", "materias", "usuarios", "inscripciones"))
 def clases_del_maestro(usuario_id: int) -> list[dict]:
     """Las clases del maestro (todas, si es administrador) con su número de alumnos y de solicitudes."""
     with get_session() as s:
@@ -93,9 +93,13 @@ def clases_del_maestro(usuario_id: int) -> list[dict]:
             return []
         filas = s.execute(q).all()
         conteos = {}
-        for clase_id, estado, n in s.execute(select(Inscripcion.clase_id, Inscripcion.estado, func.count())
-                                             .group_by(Inscripcion.clase_id, Inscripcion.estado)):
-            conteos.setdefault(clase_id, {})[estado] = n
+        clase_ids = [c.id for c, _, _ in filas]
+        if clase_ids:
+            for clase_id, estado, n in s.execute(
+                    select(Inscripcion.clase_id, Inscripcion.estado, func.count())
+                    .where(Inscripcion.clase_id.in_(clase_ids))
+                    .group_by(Inscripcion.clase_id, Inscripcion.estado)):
+                conteos.setdefault(clase_id, {})[estado] = n
         return [{"id": c.id, "nombre": c.nombre, "materia_id": c.materia_id, "materia": materia, "maestro": maestro,
                  "maestro_id": c.maestro_id, "codigo": c.codigo, "activa": c.activa, "aprobacion": c.aprobacion,
                  "alumnos": conteos.get(c.id, {}).get(ACTIVO, 0), "pendientes": conteos.get(c.id, {}).get(PENDIENTE, 0)}

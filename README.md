@@ -118,9 +118,12 @@ mediante quizzes y ejercicios, y se adapta a su nivel en cada tema.
 
 **Rendimiento**
 - Con una base remota cada consulta cuesta ~70 ms, así que las pantallas guardan en caché sus lecturas (`core/cache.py`,
-  decorador `@memo`): se vacía sola cuando algo se escribe en la base y, a lo más, a los 60 s. Esas lecturas usan una
-  conexión sin transacción (1 viaje a la base en lugar de 3) y la conexión solo se comprueba si estuvo sin usarse
-  30 s. Con la variable de entorno `PRACTIC_SIN_CACHE=1` la caché se apaga.
+  decorador `@memo`): se vacía sola cuando algo se escribe en las tablas que usa cada lectura y, a lo más, a los 60 s.
+  Las lecturas que no declaran tablas se invalidan con cualquier escritura. Se usa una conexión sin transacción
+  (1 viaje a la base en lugar de 3) y la conexión solo se comprueba si estuvo sin usarse 30 s. Con la variable de
+  entorno `PRACTIC_SIN_CACHE=1` la caché se apaga. El resumen de Tareas del maestro/admin agrupa el cálculo del avance
+  de todas sus clases en unas pocas consultas y se reutiliza por 30 s; la lista de temas del formulario también se
+  reutiliza mientras no cambie la retícula.
 
 **Alumno: metas y logros**
 - **Respuestas en vivo:** el tutor escribe la respuesta mientras el modelo la genera. Si la IA falla (límite del

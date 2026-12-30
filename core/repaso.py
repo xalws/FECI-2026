@@ -49,7 +49,7 @@ def sincronizar(alumno_id: int) -> int:
         return len(nuevas)
 
 
-@memo(ttl=30)
+@memo(ttl=30, tablas=("tarjetas_repaso", "respuestas_quiz"))
 def contar_pendientes(alumno_id: int) -> int:
     """Cuántas tarjetas toca ver hoy (incluye los fallos nuevos que ya cumplieron su primer día). Solo lee."""
     ahora = datetime.now(timezone.utc)

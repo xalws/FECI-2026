@@ -9,7 +9,7 @@ El maestro solo puede asignar temas de la materia de la clase, y solo ve a los a
 from datetime import datetime, timedelta, timezone
 
 import pandas as pd
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import and_, delete, func, or_, select
 
 from core import clases, niveles
 from core.cache import memo, solo_lectura
@@ -224,14 +224,103 @@ def tareas_de_clase(usuario_id: int, clase_id: int) -> list[dict]:
         return salida
 
 
-@solo_lectura
+@memo(ttl=30, tablas=("usuarios", "clases", "materias", "inscripciones", "tareas", "temas", "respuestas_quiz",
+                     "quizzes", "intentos_ejercicio"))
 def del_maestro(usuario_id: int) -> list[dict]:
     """Todas las tareas de las clases que administra el maestro (todas, si es administrador), con su clase y su cumplimiento."""
-    salida = []
-    for c in clases.clases_del_maestro(usuario_id):
-        for d in tareas_de_clase(usuario_id, c["id"]):
-            salida.append({**d, "clase": c["nombre"], "materia": c["materia"], "materia_id": c["materia_id"],
-                           "clase_activa": c["activa"]})
+    lista_clases = clases.clases_del_maestro(usuario_id)
+    if not lista_clases:
+        return []
+    clase_ids = [c["id"] for c in lista_clases]
+    con_clase = {c["id"]: c for c in lista_clases}
+    ahora = datetime.now(timezone.utc)
+
+    with get_session() as s:
+        filas = s.execute(select(Tarea, Tema.nombre).join(Tema, Tema.id == Tarea.tema_id)
+                          .where(Tarea.clase_id.in_(clase_ids))
+                          .order_by(Tarea.fecha_limite, Tarea.id)).all()
+        if not filas:
+            return []
+
+        alumnos_por_clase: dict[int, list[int]] = {i: [] for i in clase_ids}
+        for clase_id, alumno_id in s.execute(
+                select(Inscripcion.clase_id, Inscripcion.alumno_id)
+                .where(Inscripcion.clase_id.in_(clase_ids), Inscripcion.estado == ACTIVO)):
+            alumnos_por_clase[clase_id].append(alumno_id)
+
+        avances: dict[tuple[int, int], int] = {}
+        pregunta_ids = [t.id for t, _ in filas if t.tipo == "preguntas"]
+        if pregunta_ids:
+            q = (select(Tarea.id, RespuestaQuiz.alumno_id, func.count())
+                 .select_from(Tarea)
+                 .join(Quiz, Quiz.tema_id == Tarea.tema_id)
+                 .join(RespuestaQuiz, RespuestaQuiz.quiz_id == Quiz.id)
+                 .join(Inscripcion, and_(Inscripcion.clase_id == Tarea.clase_id,
+                                         Inscripcion.alumno_id == RespuestaQuiz.alumno_id))
+                 .where(Tarea.id.in_(pregunta_ids), Inscripcion.estado == ACTIVO,
+                        RespuestaQuiz.fecha >= Tarea.creada,
+                        or_(Tarea.visible_desde.is_(None), RespuestaQuiz.fecha >= Tarea.visible_desde))
+                 .group_by(Tarea.id, RespuestaQuiz.alumno_id))
+            avances.update({(tarea_id, alumno_id): cantidad for tarea_id, alumno_id, cantidad in s.execute(q)})
+
+        ejercicio_ids = [t.id for t, _ in filas if t.tipo == "ejercicios"]
+        if ejercicio_ids:
+            q = (select(Tarea.id, IntentoEjercicio.alumno_id, func.count())
+                 .select_from(Tarea)
+                 .join(IntentoEjercicio, IntentoEjercicio.tema_id == Tarea.tema_id)
+                 .join(Inscripcion, and_(Inscripcion.clase_id == Tarea.clase_id,
+                                         Inscripcion.alumno_id == IntentoEjercicio.alumno_id))
+                 .where(Tarea.id.in_(ejercicio_ids), Inscripcion.estado == ACTIVO,
+                        IntentoEjercicio.fecha >= Tarea.creada,
+                        or_(Tarea.visible_desde.is_(None), IntentoEjercicio.fecha >= Tarea.visible_desde))
+                 .group_by(Tarea.id, IntentoEjercicio.alumno_id))
+            avances.update({(tarea_id, alumno_id): cantidad for tarea_id, alumno_id, cantidad in s.execute(q)})
+
+        nivel_ids = [t.id for t, _ in filas if t.tipo == "nivel"]
+        niveles_por_alumno_tema: dict[tuple[int, int], dict] = {}
+        if nivel_ids:
+            pares = (select(Tarea.tema_id.label("tema_id"), Inscripcion.alumno_id.label("alumno_id"))
+                     .select_from(Tarea)
+                     .join(Inscripcion, Inscripcion.clase_id == Tarea.clase_id)
+                     .where(Tarea.id.in_(nivel_ids), Inscripcion.estado == ACTIVO)
+                     .distinct().subquery())
+            respuestas_por_tema: dict[tuple[int, int], list] = {}
+            for tema_id, alumno_id, dificultad, correcta in s.execute(
+                    select(Quiz.tema_id, RespuestaQuiz.alumno_id, Quiz.dificultad, RespuestaQuiz.es_correcta)
+                    .join(RespuestaQuiz, RespuestaQuiz.quiz_id == Quiz.id)
+                    .join(pares, and_(pares.c.tema_id == Quiz.tema_id,
+                                      pares.c.alumno_id == RespuestaQuiz.alumno_id))):
+                respuestas_por_tema.setdefault((tema_id, alumno_id), []).append((dificultad, bool(correcta)))
+
+            ejercicios_por_tema: dict[tuple[int, int], list[int]] = {}
+            for tema_id, alumno_id, puntaje in s.execute(
+                    select(IntentoEjercicio.tema_id, IntentoEjercicio.alumno_id, IntentoEjercicio.puntaje)
+                    .join(pares, and_(pares.c.tema_id == IntentoEjercicio.tema_id,
+                                      pares.c.alumno_id == IntentoEjercicio.alumno_id))):
+                ejercicios_por_tema.setdefault((tema_id, alumno_id), []).append(puntaje)
+
+            for par in set(respuestas_por_tema) | set(ejercicios_por_tema):
+                niveles_por_alumno_tema[par] = niveles.calcular_estado(
+                    respuestas_por_tema.get(par, []), ejercicios_por_tema.get(par, []))
+
+        tareas_por_clase: dict[int, list[dict]] = {i: [] for i in clase_ids}
+        for t, nombre_tema in filas:
+            c = con_clase[t.clase_id]
+            alumnos = alumnos_por_clase[t.clase_id]
+            d = _tarjeta(t, nombre_tema)
+            if t.tipo == "nivel":
+                avances_alumnos = [niveles_por_alumno_tema.get((t.tema_id, aid), {}).get("nivel", 0)
+                                   for aid in alumnos]
+            else:
+                avances_alumnos = [avances.get((t.id, aid), 0) for aid in alumnos]
+            d.update({"alumnos": len(alumnos), "hechas": sum(1 for avance in avances_alumnos if avance >= t.meta),
+                      "vencida": ahora > d["fecha_limite"],
+                      "programada": bool(d["visible_desde"] and d["visible_desde"] > ahora),
+                      "clase": c["nombre"], "materia": c["materia"], "materia_id": c["materia_id"],
+                      "clase_activa": c["activa"]})
+            tareas_por_clase[t.clase_id].append(d)
+
+    salida = [tarea for c in lista_clases for tarea in tareas_por_clase[c["id"]]]
     return salida
 
 
@@ -276,7 +365,8 @@ def matriz(usuario_id: int, clase_id: int, zona=timezone.utc) -> pd.DataFrame:
 # ----------------------------------------------------------------------------------------------------------------
 # Alumno
 # ----------------------------------------------------------------------------------------------------------------
-@memo
+@memo(tablas=("tareas", "temas", "clases", "materias", "inscripciones", "respuestas_quiz", "quizzes",
+              "intentos_ejercicio"))
 def tareas_del_alumno(alumno_id: int) -> list[dict]:
     """Tareas de las clases (activas) donde el alumno ya está aceptado, con su avance y su estado.
 

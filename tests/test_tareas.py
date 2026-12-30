@@ -3,10 +3,10 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import helpers  # noqa: F401  (configura la base temporal)
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 from core import clases, tareas
-from core.db import get_session, init_db
+from core.db import engine, get_session, init_db
 from core.passwords import hash_password
 from models.schema import (Asignacion, Aviso, Carrera, Clase, Conversacion, Cuatrimestre, Inscripcion, IntentoEjercicio, Materia,
                            Quiz, RespuestaQuiz, Tarea, Tema, Unidad, Universidad, Usuario)
@@ -190,6 +190,32 @@ class TestConBase(unittest.TestCase):
         self.assertEqual((t["alumnos"], t["hechas"], t["vencida"]), (2, 1, False))
         self.assertEqual(t["tema"], "Tema Mat A tareas")
         self.assertEqual(t["descripcion"], "Responder 3 preguntas de examen")
+
+    def test_del_maestro_calcula_en_lote_el_avance_de_todos_los_tipos(self):
+        ids = [self.asignar(tipo, 2) for tipo in ("preguntas", "ejercicios", "nivel") for _ in range(2)]
+        self.responder(self.ana, 2, dificultad=3)
+        with get_session() as s:
+            for _ in range(2):
+                s.add(IntentoEjercicio(alumno_id=self.ana, tema_id=self.tema_a, enunciado="e", respuesta="r",
+                                       puntaje=8))
+
+        consultas = []
+
+        def registrar_consulta(*args: object) -> None:
+            sentencia = args[2] if len(args) > 2 else None
+            if isinstance(sentencia, str) and sentencia.lstrip().lower().startswith("select"):
+                consultas.append(sentencia)
+
+        event.listen(engine, "before_cursor_execute", registrar_consulta)
+        try:
+            por_id = {t["id"]: t for t in tareas.del_maestro(self.prof)}
+        finally:
+            event.remove(engine, "before_cursor_execute", registrar_consulta)
+
+        self.assertEqual(set(ids), set(por_id))
+        self.assertLessEqual(len(consultas), 9)
+        for tarea_id in ids:
+            self.assertEqual((por_id[tarea_id]["alumnos"], por_id[tarea_id]["hechas"]), (2, 1))
 
     def test_solo_su_maestro_ve_y_borra(self):
         tid = self.asignar()

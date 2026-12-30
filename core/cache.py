@@ -5,10 +5,11 @@ consultas tarda más de 2 segundos. Las funciones marcadas con `@memo` guardan s
 no cambie nada.
 
 Cuándo se vacía:
-- **Al escribir:** cualquier INSERT, UPDATE o DELETE confirmado en este proceso sube un contador de versión y todo lo
-  guardado deja de servir (el contador es parte de la clave). Así, después de responder una pregunta, subir un
-  archivo o unirse a una clase, la pantalla siguiente ya ve el dato nuevo. Las marcas de actividad y las sesiones
-  se escriben en cada recarga y no cuentan, o la caché nunca serviría.
+- **Al escribir:** cualquier INSERT, UPDATE o DELETE confirmado en este proceso invalida lo guardado sin tablas
+  declaradas. Las lecturas que declaran sus tablas solo se invalidan cuando cambia una de ellas. Así, después de
+  responder una pregunta, subir un archivo o unirse a una clase, las pantallas afectadas ya ven el dato nuevo, y
+  las lecturas ajenas no se repiten. Las marcas de actividad y las sesiones se escriben en cada recarga y no cuentan,
+  o la caché nunca serviría.
 - **Por tiempo (`TTL`):** si otra persona escribe desde otro proceso (otra computadora con la misma base) no hay forma
   de enterarse, así que lo guardado vence a los 60 s.
 Fuera de Streamlit (pruebas, scripts) no se guarda nada: las funciones se ejecutan siempre.
